@@ -1,0 +1,15 @@
+# The platform's lint rules (synced from baseApp as analysis_options.base.yaml).
+# The synced packages include this file as ../../analysis_options.yaml.
+include: analysis_options.base.yaml
+
+analyzer:
+  exclude:
+    - "**/build/**"
+    - "**/.dart_tool/**"
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+    - build/**
