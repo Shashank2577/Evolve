@@ -45,7 +45,9 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('the on-device AI bridge is linked and answers', (tester) async {
+  const quick = Timeout(Duration(minutes: 2));
+
+  testWidgets('the on-device AI bridge is linked and answers', timeout: quick, (tester) async {
     if (!phone) return;
     final rt = AiRuntime.forPlatform(nativeBridges: true);
     expect(rt.isDemo, isFalse, reason: 'base_ai_native engines on a phone');
@@ -55,7 +57,7 @@ void main() {
     expect(p.totalRamMb, greaterThan(0));
   });
 
-  testWidgets('notifications: the phone schedules, lists and cancels reminders', (tester) async {
+  testWidgets('notifications: the phone schedules, lists and cancels reminders', timeout: quick, (tester) async {
     if (!phone) return;
     // Straight to the plugin: asking for permission would put a system prompt
     // in front of the test. Scheduling works without it; showing needs it.
@@ -73,14 +75,14 @@ void main() {
     expect((await b.pending()).where((p) => p.id == base || p.id == base + 1), isEmpty);
   });
 
-  testWidgets('dictation: the microphone plugin is there and records WAV', (tester) async {
+  testWidgets('dictation: the microphone plugin is there and records WAV', timeout: quick, (tester) async {
     if (!phone) return;
     final r = AudioRecorder();
     expect(await r.isEncoderSupported(AudioEncoder.wav), isTrue);
     await r.dispose();
   });
 
-  testWidgets('the real stores open: app data and the shared model store', (tester) async {
+  testWidgets('the real stores open: app data and the shared model store', timeout: quick, (tester) async {
     final s = await BaseServices.create(appConfig, ai: AiRuntime.demo());
     debugPrint('model store: ${s.models.location.path} (${s.models.location.description})');
     expect(s.models.location.path, isNotEmpty);
@@ -93,7 +95,7 @@ void main() {
     }
   });
 
-  testWidgets('a whole reset, the game, a day of play and the mirror', (tester) async {
+  testWidgets('a whole reset, the game, a day of play and the mirror', timeout: const Timeout(Duration(minutes: 8)), (tester) async {
     // Real file storage on the device; the scripted engine so the run is the
     // same every time; reminders in memory so no permission prompt stops it.
     EvolveData.remindersFactory = () => Reminders(MemoryReminderBackend());

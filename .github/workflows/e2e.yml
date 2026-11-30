@@ -41,6 +41,7 @@ jobs:
       - name: Release APK with the real engines (arm64)
         run: flutter build apk --release && ls -la build/app/outputs/flutter-apk/
       - name: Run on the emulator
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         env:
           E2E_SHOTS: build/e2e/android
@@ -102,9 +103,19 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl list devices booted
       - name: Run on the simulator
+        timeout-minutes: 30
         env:
           E2E_SHOTS: build/e2e/ios
-        run: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d ${{ steps.sim.outputs.udid }}
+        # --verbose: if the app never connects, the log shows whether install or launch stalled.
+        shell: bash   # -eo pipefail, so the test's exit code survives the filter
+        run: flutter drive --verbose --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d ${{ steps.sim.outputs.udid }} 2>&1 | grep --line-buffered -vE '^\[ +\+?[0-9]+ ms\] (executing:|Exit code 0)'
+      - name: Simulator diagnostics (on failure)
+        if: failure()
+        run: |
+          echo "== installed apps"; xcrun simctl listapps ${{ steps.sim.outputs.udid }} | grep -i -A3 evolve || true
+          echo "== crash reports"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/Runner* 2>/dev/null | head -1); do head -120 "$f"; done
+          echo "== app log"; xcrun simctl spawn ${{ steps.sim.outputs.udid }} log show --last 40m --style compact --predicate 'process == "Runner"' 2>/dev/null | tail -150 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
