@@ -219,6 +219,14 @@ Wide screens (tablets, desktop, web) get the nav words as a rail on the left. Se
 
 ---
 
+## Download
+
+Builds are on the **[Releases page](../../releases)**: Android (`.apk`), iPhone (unsigned `.ipa` to sideload, iOS 18+), Mac (Apple silicon, macOS 14+), Linux, Windows and web, each with a SHA-256. Test builds are pre-releases: the Android APK is signed with the public vendor test key, and the Apple builds are unsigned. The release notes say how to install each one.
+
+Make a new one from *Actions → Release → Run workflow* (a version such as `1.0.0-beta.2`), or push a tag `v1.0.0`. Add the `ANDROID_KEYSTORE_*` secrets to sign Android with your own key (baseApp `signing/README.md`).
+
+---
+
 ## Run it
 
 ```bash

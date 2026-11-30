@@ -1,0 +1,199 @@
+name: Release
+
+# Tag v<version> (e.g. v1.0.0-beta.1), or run by hand with a version and
+# publish: the publish job then creates the tag and the GitHub release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (1.0.0 or 1.0.0-beta.1)
+        required: true
+      publish:
+        description: Create a GitHub release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: 3.47.9
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        shell: bash
+        # Inputs arrive as environment variables, never pasted into the script.
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = "push" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT_VERSION"; fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Bad version: $VERSION"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze && flutter test
+
+  android-web-linux:
+    needs: [prepare, check]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev
+      - run: flutter pub get
+      - name: Android (signed with your key when the secrets exist, else the vendor test key)
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          SUFFIX=""
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          else
+            SUFFIX="-TESTKEY" # Signed with the public vendor test key (signing/).
+          fi
+          NAME="${VERSION%%-*}"
+          flutter build apk --release --target-platform android-arm64 --build-name "$NAME" --build-number "$GITHUB_RUN_NUMBER"
+          flutter build appbundle --release --build-name "$NAME" --build-number "$GITHUB_RUN_NUMBER"
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk "out/evolve-$VERSION-android-arm64$SUFFIX.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "out/evolve-$VERSION-android$SUFFIX.aab"
+      - name: Web and Linux
+        run: |
+          flutter build web --release --base-href "/evolve/" --build-name "${VERSION%%-*}"
+          flutter build linux --release --build-name "${VERSION%%-*}"
+          tar -czf "out/evolve-$VERSION-web.tar.gz" -C build/web .
+          tar -czf "out/evolve-$VERSION-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-hosted, path: out/*, if-no-files-found: error }
+
+  # Unsigned iOS .ipa and macOS zip (Apple silicon), with the real on-device engines.
+  apple:
+    needs: [prepare, check]
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: |
+          flutter config --enable-swift-package-manager
+          flutter pub get
+      - name: iOS (unsigned .ipa)
+        shell: bash
+        run: |
+          NAME="${VERSION%%-*}"
+          flutter build ios --release --no-codesign --build-name "$NAME" --build-number "$GITHUB_RUN_NUMBER"
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          mkdir -p out
+          zip -qry "out/evolve-$VERSION-ios-unsigned.ipa" Payload
+          rm -rf Payload build/ios
+      - name: macOS (.app, Apple silicon)
+        shell: bash
+        run: |
+          NAME="${VERSION%%-*}"
+          # An ad-hoc signed Mac app can't claim an App Group: drop it for this build
+          # (models then live in the app's own folder).
+          /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" macos/Runner/Release.entitlements || true
+          flutter build macos --release --build-name "$NAME" --build-number "$GITHUB_RUN_NUMBER"
+          APP_DIR=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
+          ditto -c -k --keepParent "$APP_DIR" "out/evolve-$VERSION-macos-arm64-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: apple, path: out/*, if-no-files-found: error }
+
+  windows:
+    needs: [prepare, check]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Windows
+        shell: bash
+        run: |
+          flutter build windows --release --build-name "${VERSION%%-*}" --build-number "$GITHUB_RUN_NUMBER"
+          mkdir -p out
+          7z a "out/evolve-$VERSION-windows-x64-UNSIGNED.zip" ./build/windows/x64/runner/Release/*
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out/*, if-no-files-found: error }
+
+  publish:
+    needs: [prepare, android-web-linux, apple, windows]
+    # Phones and Mac are required; a failed Windows build doesn't hold the release back.
+    if: always() && needs.android-web-linux.result == 'success' && needs.apple.result == 'success' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Checksums and notes
+        id: notes
+        shell: bash
+        run: |
+          cd out
+          sha256sum ./* > "$RUNNER_TEMP/SHA256SUMS.txt"
+          for f in *; do sha256sum "$f" > "$f.sha256"; done
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" .
+          ls -la
+          PRE=false
+          if ls | grep -qiE 'unsigned|testkey' || [[ "$VERSION" == *-* ]]; then PRE=true; fi
+          echo "prerelease=$PRE" >> "$GITHUB_OUTPUT"
+          {
+            echo "Evolve $VERSION: spend one day finding the life you refuse and the one you want, then play it like a game. Everything stays on the device."
+            echo
+            echo "Verify downloads with SHA256SUMS.txt (or the .sha256 next to each file)."
+            echo
+            echo "## Install"
+            echo
+            echo '- **Android** (`*-android-arm64-TESTKEY.apk`): download on the phone and open it (allow installs from your browser). Signed with the public vendor test key: for testing, never for a store.'
+            echo '- **iPhone** (`*-ios-unsigned.ipa`, iOS 18+): sideload with AltStore or Sideloadly and a free Apple ID. A free Apple ID signs it for 7 days; then sideload again (AltStore can refresh it).'
+            echo '- **Mac** (`*-macos-arm64-unsigned.zip`, Apple silicon, macOS 14+): unzip, move to Applications, right-click → Open the first time. Not notarised.'
+            echo '- **Linux, Windows, web**: the app works fully; the AI features use a labelled written stand-in (the on-device models run on Android, iPhone and Mac).'
+            echo
+            echo '**On-device AI**: open settings → models and download Gemma 4 E2B (about 2.6 GB) or Gemma 3 270M for the mirror, and Voz (about 470 MB) for speaking instead of typing. Downloaded once, used on the device only.'
+            if [ "$PRE" = true ]; then echo; echo "Some files are unsigned or test-signed: this is a pre-release, for testing."; fi
+          } > "$RUNNER_TEMP/notes.md"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Evolve ${{ env.VERSION }}
+          body_path: ${{ runner.temp }}/notes.md
+          prerelease: ${{ steps.notes.outputs.prerelease }}
+          files: out/*
+          fail_on_unmatched_files: true
