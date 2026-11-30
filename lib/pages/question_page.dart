@@ -1,4 +1,5 @@
 import 'package:base_core/base_core.dart';
+import 'package:base_voice/base_voice.dart';
 import 'package:flutter/material.dart';
 
 import '../data/evolve_data.dart';
@@ -67,6 +68,8 @@ class _QuestionPageState extends State<QuestionPage> {
           if (q.hint != null) ...[const SizedBox(height: SpaceTokens.xs), Meta(q.hint!)],
           const SizedBox(height: SpaceTokens.m),
           HandField(controller: _answer, placeholder: 'write it the way you would say it to no one', minHeight: 200, leading: Doodle.pen),
+          const SizedBox(height: SpaceTokens.s),
+          DictateLink(controller: _answer),
           PushBox(
             question: q.text,
             answer: _answer,

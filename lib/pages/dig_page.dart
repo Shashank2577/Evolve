@@ -1,4 +1,5 @@
 import 'package:base_core/base_core.dart';
+import 'package:base_voice/base_voice.dart';
 import 'package:flutter/material.dart';
 
 import '../data/evolve_data.dart';
@@ -138,6 +139,8 @@ class _DigPageState extends State<DigPage> {
                 _asked(_asking!),
                 const SizedBox(height: SpaceTokens.s),
                 HandField(controller: _reply, placeholder: 'one layer down…', minHeight: 96, leading: Doodle.pen),
+                const SizedBox(height: SpaceTokens.s),
+                DictateLink(controller: _reply),
               ],
             ),
           ),

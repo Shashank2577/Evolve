@@ -1,4 +1,5 @@
 import 'package:base_core/base_core.dart';
+import 'package:base_voice/base_voice.dart';
 
 import 'pages/game_page.dart';
 import 'pages/journal_page.dart';
@@ -26,9 +27,9 @@ final appConfig = BaseAppConfig(
   // required. Where a model is on the device (often because another app of the
   // vendor already downloaded it) the mirror uses it.
   requiredModels: const [],
-  optionalModels: AppModels.mirror,
+  optionalModels: [...AppModels.mirror, Dictation.model],
   nativeAi: true,
-  ledgerEntries: const [AppLedger.pushes, AppLedger.mirrors, AppLedger.scenes, AppLedger.drafts, AppLedger.quests],
+  ledgerEntries: const [Dictation.ledger, AppLedger.pushes, AppLedger.mirrors, AppLedger.scenes, AppLedger.drafts, AppLedger.quests],
 );
 
 abstract final class AppModels {

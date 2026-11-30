@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:base_core/base_core.dart';
+import 'package:base_reminders/base_reminders.dart';
 import 'package:evolve/app_config.dart';
 import 'package:evolve/data/evolve_data.dart';
 import 'package:evolve/data/protocol.dart';
@@ -10,7 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late Directory models;
 
-  setUp(() => models = Directory.systemTemp.createTempSync('evolve-models-'));
+  late MemoryReminderBackend notifications;
+  setUp(() {
+    models = Directory.systemTemp.createTempSync('evolve-models-');
+    notifications = MemoryReminderBackend();
+    EvolveData.remindersFactory = () => Reminders(notifications);
+  });
   tearDown(() => models.deleteSync(recursive: true));
 
   Future<BaseServices> services() => BaseServices.create(
@@ -68,6 +74,9 @@ void main() {
     await settle(tester);
     expect(find.textContaining('not a model'), findsOneWidget);
 
+    // No dictation offered where nothing can hear (the demo engine).
+    expect(find.text('speak instead'), findsNothing);
+
     // Dig deeper: one layer down, kept with the answer.
     await tapText(tester, 'dig deeper');
     expect(find.text('layer 1 of 5'), findsOneWidget);
@@ -90,6 +99,11 @@ void main() {
     await settle(tester);
     expect(find.text('copy as reminders'), findsOneWidget);
     expect(find.text('1 of 14 written'), findsOneWidget);
+    // Reminders: this phone schedules the six questions a week ahead.
+    await tapText(tester, 'remind me');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await settle(tester);
+    expect(notifications.scheduled.length, inInclusiveRange(36, 42));
     final data = EvolveData.forServices(s);
     await tester.runAsync(() async {
       await data.answer('eve.refuse', 'I refuse to drift through another year.');
@@ -150,6 +164,20 @@ void main() {
     await settle(tester);
     await tapText(tester, 'write 500 words');
     expect(find.text('1-day streak.'), findsOneWidget);
+
+    // A timeblock on the next quest: the countdown, then tick it off.
+    await tapText(tester, 'start a timeblock');
+    await tapText(tester, '25 min');
+    await tester.tap(find.widgetWithText(InkButton, 'start'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await settle(tester);
+    expect(find.text('timeblock'), findsOneWidget);
+    expect(find.text('walk 30 minutes'), findsOneWidget);
+    expect(notifications.scheduled.values.where((r) => r.payload == 'timer'), hasLength(1));
+    await tester.tap(find.widgetWithText(InkButton, 'done, tick it'));
+    await settle(tester);
+    expect(data.today.done, containsAll(['write 500 words', 'walk 30 minutes']));
+    expect(data.timeblock, isNull);
 
     // Journal: the day is there and the mirror reads the week.
     await tester.tap(find.text('journal').last);

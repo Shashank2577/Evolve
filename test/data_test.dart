@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:base_core/base_core.dart';
+import 'package:base_reminders/base_reminders.dart';
 import 'package:evolve/app_config.dart';
 import 'package:evolve/data/evolve_data.dart';
 import 'package:evolve/data/models.dart';
@@ -155,6 +156,60 @@ void main() {
     await again.ready;
     expect(again.reset!.threads['anti.five']!.last.answer, 'reply 4');
     expect(again.reset!.tuesdays!.want, t.want);
+  });
+
+  test('daily reminders: a week of the six questions, topped up on start, off again', () async {
+    final store = MemoryJsonStore();
+    var now = DateTime(2026, 1, 5, 12, 0);
+    final backend = MemoryReminderBackend();
+    final data = EvolveData.forServices(await services(store), clock: () => now, reminders: Reminders(backend));
+    await data.ready;
+    expect(await data.setReminders(true), isTrue);
+    // Today 11:00 has passed: 5 left today + 6 a day for the next 6 days.
+    expect(backend.scheduled, hasLength(5 + 6 * 6));
+    final first = backend.scheduled.values.reduce((a, b) => a.at.isBefore(b.at) ? a : b);
+    expect(first.at, DateTime(2026, 1, 5, 13, 30));
+    expect(first.title, 'evolve · 13:30');
+    expect(first.payload, 'i.filmed');
+
+    // Two days later the app starts again and tops the week up.
+    now = DateTime(2026, 1, 7, 22);
+    final again = EvolveData.forServices(await services(store), clock: () => now, reminders: Reminders(backend));
+    await again.ready;
+    expect(again.remindersOn, isTrue);
+    expect(backend.scheduled, hasLength(6 * 6), reason: 'today is over; six days ahead');
+
+    expect(await again.setReminders(false), isTrue);
+    expect(backend.scheduled, isEmpty);
+
+    final refused = EvolveData.forServices(await services(), clock: () => now, reminders: Reminders(MemoryReminderBackend(allow: false)));
+    await refused.ready;
+    expect(await refused.setReminders(true), isFalse);
+    expect(refused.remindersOn, isFalse);
+  });
+
+  test('a timeblock: reminder at the end, minutes counted, quest ticked', () async {
+    var now = DateTime(2026, 1, 5, 9, 0);
+    final backend = MemoryReminderBackend();
+    final data = EvolveData.forServices(await services(), clock: () => now, reminders: Reminders(backend));
+    await data.ready;
+    await data.setPiece(Piece.quests, 'write 500 words\nwalk');
+    await data.startTimeblock('write 500 words', 50);
+    expect(backend.scheduled.values.single.at, DateTime(2026, 1, 5, 9, 50));
+    expect(backend.scheduled.values.single.payload, 'timer');
+    now = DateTime(2026, 1, 5, 9, 30);
+    expect(data.timeblock!.left(now), const Duration(minutes: 20));
+    await data.stopTimeblock(done: true);
+    expect(data.today.focusMinutes, 30);
+    expect(data.today.done, {'write 500 words'});
+    expect(backend.scheduled, isEmpty, reason: 'the end reminder is cancelled');
+
+    await data.startTimeblock('walk', 25);
+    now = DateTime(2026, 1, 5, 11, 0);
+    expect(data.timeblock!.over(now), isTrue);
+    await data.stopTimeblock(done: false);
+    expect(data.today.focusMinutes, 55, reason: 'never more than the block');
+    expect(data.today.done, {'write 500 words'});
   });
 
   test('wipe forgets what is in memory', () async {

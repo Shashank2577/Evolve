@@ -22,6 +22,7 @@ class ResetPage extends StatefulWidget {
 
 class _ResetPageState extends State<ResetPage> {
   bool _copied = false;
+  bool _refused = false;
 
   /// The six timed questions as reminders, for the phone's own reminders or calendar.
   String _reminders(EvolveData data) => [
@@ -126,6 +127,24 @@ class _ResetPageState extends State<ResetPage> {
   List<Widget> _day(BuildContext context, EvolveData data, ResetRun? r) => [
     SectionHead(Part.day.word, note: r == null ? null : '${r.answeredIn(Part.day)} of ${r.totalIn(Part.day)} answered'),
     Meta(Part.day.purpose),
+    if (data.reminders.supported) ...[
+      SwitchRow(
+        title: 'remind me',
+        body: data.remindersOn
+            ? 'On: the six questions arrive at their times, every day. This phone schedules them; nothing is sent anywhere.'
+            : 'The six questions as notifications at their times, every day. This phone schedules them; nothing is sent anywhere.',
+        doodle: Doodle.bubble,
+        value: data.remindersOn,
+        onChanged: (v) async {
+          final ok = await data.setReminders(v);
+          if (!ok && mounted) setState(() => _refused = true);
+        },
+      ),
+      if (_refused && !data.remindersOn)
+        const Meta(
+          'Notifications are off for Evolve. Turn them on in the system settings, or copy the questions into your calendar below.',
+        ),
+    ],
     const SizedBox(height: SpaceTokens.s),
     if (_copied)
       const DoneNote('Copied. Paste them into your reminders or calendar, one at each time, with the question in it.')

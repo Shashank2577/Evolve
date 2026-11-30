@@ -20,6 +20,7 @@ The questions keep his wording; the app is not affiliated with him.
 - [When to use it](#when-to-use-it)
 - [How a reset day goes](#how-a-reset-day-goes)
 - [The game you play after](#the-game-you-play-after)
+- [Reminders, timeblocks and speaking instead of typing](#reminders-timeblocks-and-speaking-instead-of-typing)
 - [What the AI does (and what it never does)](#what-the-ai-does-and-what-it-never-does)
 - [A worked example](#a-worked-example)
 - [Every screen](#every-screen)
@@ -42,7 +43,9 @@ The letter's line: *"the best periods of my life always came after a period of g
 | You have a vision but it **doesn't move you** | Read **two Tuesdays**: the day you refuse and the day you want, as scenes |
 | You have a **goal for the month** but no idea what today looks like | Tap **suggest quests** on the boss fight and keep two or three |
 | You **started strong and drifted** | Open **journal → read my week**: what your behaviour (not your words) says you want |
-| An ordinary **Tuesday afternoon** | Today shows **the question for now** (e.g. 15:15: *"Am I moving toward the life I hate or the life I want?"*). Answer it in a line |
+| An ordinary **Tuesday afternoon** | Turn on **remind me**: at 15:15 your phone asks *"Am I moving toward the life I hate or the life I want?"*. Tap it and answer in a line, or **speak instead** |
+| It's time to **do the quest**, not think about it | **Start a timeblock** (25, 50 or 90 minutes); the phone tells you when it's up, then tick it off |
+| You think better **out loud**, or you're on a walk | **Speak instead** under any answer; it's written down on the phone |
 
 When **not** to use it: when you are in real crisis or deep grief. The letter calls this a tool for *"the dull and persistent dissatisfaction you've learned to live with"*, not for deep suffering. Talk to a person.
 
@@ -102,6 +105,24 @@ flowchart TB
 | **quests** | daily levers you tick off on **today** (+10 XP each, streak) | evening: the daily lens (one per line), or **suggest quests** |
 | **rules** | constraints: what you won't sacrifice | you write them |
 | **level** | where you place yourself on the nine stages of ego development (impulsive → unitive) | you pick it, honestly |
+
+---
+
+## Reminders, timeblocks and speaking instead of typing
+
+<p align="center">
+  <img src="docs/screens/11-remind-me.png" width="200" alt="remind me: the six questions as notifications">
+  <img src="docs/screens/12-timeblock.png" width="200" alt="a timeblock counting down">
+  <img src="docs/screens/13-speak.png" width="200" alt="speak instead: dictation on the device">
+</p>
+
+| | What it does | Where it runs |
+| --- | --- | --- |
+| **remind me** (reset → through the day) | The six questions arrive as notifications at 11:00, 13:30, 15:15, 17:00, 19:30 and 21:00, every day. Tapping one opens that question. **The phone schedules them itself**: no server, no account, works offline. They're set a week ahead and topped up each time you open Evolve. | Android, iOS, macOS. Elsewhere use **copy as reminders** for your calendar. |
+| **timeblocks** (today → start a timeblock) | The letter's *"2–3 actions you can timeblock tomorrow"*. Pick a quest and 25, 50 or 90 minutes, and a hand-drawn countdown runs. The phone reminds you when time is up, even with Evolve closed. **done, tick it** ticks the quest off. Focused minutes show on today and in the journal. | Everywhere (the end reminder on Android, iOS, macOS) |
+| **speak instead** (under every answer) | Record your answer, and **Voz**, the shared speech model, writes it down **on the phone**. The recording is deleted as soon as it's written down. It's added to what you typed, so you can mix the two. | Android, iOS, macOS with Voz downloaded (about 470 MB, once for every app). Hidden where nothing can hear, so it never fakes a transcript. |
+
+Notifications on Android are "inexact", so the phone may deliver one a few minutes late to save battery. In exchange, Evolve doesn't need the exact-alarm permission.
 
 ---
 
@@ -175,7 +196,12 @@ What a reset might look like. These are illustrative answers, not real data.
 <tr>
 <td align="center"><img src="docs/screens/09-journal-mirror.png" width="190"><br><b>journal</b><br>read my week</td>
 <td align="center"><img src="docs/screens/10-today-dark.png" width="190"><br><b>dark</b><br>settings → light or dark</td>
-<td colspan="2">These are 390-wide renders from the Flutter test renderer with the bundled fonts, in the stand-in mode, so the AI text is labelled <i>Demo</i>. On a phone with Gemma downloaded the same places hold the model's text. Screenshots from the Android emulator and iOS simulator runs are attached to each <a href=".github/workflows/e2e.yml">end-to-end</a> run (artifacts <code>e2e-android</code>, <code>e2e-ios</code>).</td>
+<td align="center"><img src="docs/screens/11-remind-me.png" width="190"><br><b>remind me</b><br>the six questions</td>
+<td align="center"><img src="docs/screens/12-timeblock.png" width="190"><br><b>timeblock</b><br>one quest, a countdown</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screens/13-speak.png" width="190"><br><b>speak instead</b><br>written down on the phone</td>
+<td colspan="3">These are 390-wide renders from the Flutter test renderer with the bundled fonts, in the stand-in mode, so the AI text is labelled <i>Demo</i>. On a phone with Gemma downloaded the same places hold the model's text. Screenshots from the Android emulator and iOS simulator runs are attached to each <a href=".github/workflows/e2e.yml">end-to-end</a> run (artifacts <code>e2e-android</code>, <code>e2e-ios</code>).</td>
 </tr>
 </table>
 
@@ -186,6 +212,7 @@ Wide screens (tablets, desktop, web) get the nav words as a rail on the left. Se
 ## Privacy
 
 - Everything you write is kept in the app's own storage on the device (`JsonStore`). There's no account, no sync and no analytics.
+- Reminders are local notifications the phone schedules itself, with no push server. Dictation is recorded to the app's own folder, written down on the device, then deleted.
 - The model runs on the device. The only network traffic is a model download you start, and *padlock → never go online* stops even that.
 - The **padlock** page is a ledger of what the app did (e.g. *"asked 12 follow-up questions"*, *"read 2 weeks back to you"*, *"wrote your two Tuesdays once"*) and every byte it ever downloaded.
 - *Padlock → wipe everything* deletes it all.
@@ -208,9 +235,9 @@ Real inference runs on **Android, iOS and macOS** (`nativeAi: true`, LiteRT-LM t
 
 | Layer | What | Where it runs |
 | --- | --- | --- |
-| Unit | the protocol (21 + 9 questions, timings), the reset → game → days data, streaks and XP, saving and reloading, every mirror tool and its stand-in, wipe | `flutter test` (`test/data_test.dart`) |
-| Widget | the whole app at a 390-wide phone: onboarding → reset → ask me back → dig deeper → two Tuesdays → drafts → build the game → rings → suggest quests → stages → today → journal → models; and the wide rail | `flutter test` (`test/app_test.dart`) |
-| **End to end** | the **real app on a device**, with real file storage: the on-device AI bridge answers (`deviceProfile`), the shared model store opens, then the full flow with screenshots at every step | `integration_test/app_test.dart` via `flutter drive` on an **Android emulator** (API 34, x86_64) and an **iPhone simulator** (newest iOS), in [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) |
+| Unit | the protocol (21 + 9 questions, timings), the reset → game → days data, streaks and XP, saving and reloading, every mirror tool and its stand-in, a week of reminders (topped up on start, refused permission), timeblocks (end reminder, minutes, tick), wipe | `flutter test` (`test/data_test.dart`); the packages' own tests in baseApp (`base_reminders`, `base_voice`) |
+| Widget | the whole app at a 390-wide phone: onboarding → reset → ask me back → dig deeper → remind me → two Tuesdays → drafts → build the game → rings → suggest quests → stages → today → timeblock → journal → models; and the wide rail | `flutter test` (`test/app_test.dart`) |
+| **End to end** | the **real app on a device**, with real file storage: the on-device AI bridge answers (`deviceProfile`), the phone schedules, lists and cancels real notifications, the microphone plugin is present and records WAV, the shared model store opens, then the full flow (including a timeblock) with screenshots at every step | `integration_test/app_test.dart` via `flutter drive` on an **Android emulator** (API 34, x86_64) and an **iPhone simulator** (newest iOS), in [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) |
 | Release builds | `flutter build apk --release` (arm64) and `flutter build ios --release --no-codesign`, both with the real LiteRT-LM engines linked | same workflow |
 
 Run the end-to-end test yourself:
@@ -228,7 +255,7 @@ The end-to-end flow uses the platform's scripted engine for the AI text, so each
 
 Evolve is an app of the [baseApp](https://github.com/Shashank2577/baseApp) platform that lives in its own repo:
 
-- `packages/` holds the platform's packages: **base_design** (the hand-drawn design system from Burrow), **base_models** (the shared on-device model store and catalog from PhoneDots), **base_ai** and **base_ai_native** (the engines and the LiteRT-LM bridges from PhoneDots), and **base_core** (the shell: onboarding, settings, models, privacy). They're mirrored from baseApp by `./base sync Evolve`. **Never edit them here**: change them in baseApp, then sync.
+- `packages/` holds the platform's packages: **base_design** (the hand-drawn design system from Burrow), **base_models** (the shared on-device model store and catalog from PhoneDots), **base_ai** and **base_ai_native** (the engines and the LiteRT-LM bridges from PhoneDots), **base_core** (the shell: onboarding, settings, models, privacy), **base_reminders** (local notifications) and **base_voice** (on-device dictation). They're mirrored from baseApp by `./base sync Evolve`. **Never edit them here**: change them in baseApp, then sync.
 - The root `pubspec.yaml` is a pub workspace with those packages, so the app builds without reaching baseApp. `./base check` in baseApp checks this repo too when it's checked out next to it.
 
 ```
@@ -240,7 +267,7 @@ lib/
   logic/mirror.dart        the local model as a mirror: ask back, dig, Tuesdays, drafts, quests, week
   widgets/rings.dart       the game as concentric hand-drawn rings
   widgets/bits.dart        ask me back / dig deeper, drafts, quest ideas, piece editor
-  pages/                   today, reset, question, dig, interrupt, tuesdays, game, stages, journal, day, answers
+  pages/                   today, reset, question, dig, interrupt, tuesdays, focus (timeblocks), game, stages, journal, day, answers
 integration_test/          the end-to-end run on a device
 test/                      unit and widget tests
 ```
@@ -249,4 +276,4 @@ test/                      unit and widget tests
 
 - Verified here (Linux): `flutter analyze` is clean, `flutter test` passes, the end-to-end test passes on the Linux desktop build, `./base check` reports 0 errors, and `flutter build web` and `flutter build linux` succeed.
 - Android emulator and iOS simulator: see the latest [End to end run](../../actions/workflows/e2e.yml).
-- Not verified yet: Gemma's own answers on a phone (needs the model file on a device), notifications for the daytime questions (the platform has no notification package yet, so they're copied into your reminders instead), and a store release (signing, icon).
+- Not verified yet: Gemma's and Voz's own output on a phone (both need their model files on a real device), a notification actually appearing on screen (the device test schedules, lists and cancels real ones, but skips the permission prompt), and a store release (signing, icon).

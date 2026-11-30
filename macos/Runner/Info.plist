@@ -28,5 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Speak your answers instead of typing. The recording stays on this device and is deleted once it is written down.</string>
 </dict>
 </plist>

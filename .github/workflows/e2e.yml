@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  # Queue instead of cancelling: a device run takes a while and its result matters.
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: 3.47.9

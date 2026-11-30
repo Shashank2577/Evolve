@@ -26,7 +26,10 @@ class DayPage extends StatelessWidget {
         if (notes.isEmpty) const Meta('No questions answered this day.'),
         for (final (i, text) in notes) ...[SectionHead(i.time, note: data.interruptText(i)), Prose(text)],
         if (d.questCount > 0) ...[
-          SectionHead('quests', note: '${d.done.length} of ${d.questCount} done'),
+          SectionHead(
+            'quests',
+            note: '${d.done.length} of ${d.questCount} done${d.focusMinutes > 0 ? ', ${d.focusMinutes} min in timeblocks' : ''}',
+          ),
           if (d.done.isEmpty) const Meta('None done.') else Prose([for (final q in d.done) '- $q'].join('\n')),
         ],
       ],

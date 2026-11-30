@@ -178,7 +178,9 @@ class Game {
 
 /// One day of play: the quests done and the interrupts answered.
 class DayLog {
-  DayLog(this.day, {Set<String>? done, Map<String, String>? notes, this.questCount = 0}) : done = done ?? {}, notes = notes ?? {};
+  DayLog(this.day, {Set<String>? done, Map<String, String>? notes, this.questCount = 0, this.focusMinutes = 0})
+    : done = done ?? {},
+      notes = notes ?? {};
 
   /// yyyy-mm-dd
   final String day;
@@ -192,16 +194,45 @@ class DayLog {
   /// How many quests there were that day.
   int questCount;
 
-  bool get isEmpty => done.isEmpty && notes.values.every((v) => v.trim().isEmpty);
+  /// Minutes spent in timeblocks that day.
+  int focusMinutes;
 
-  Map<String, Object?> toJson() => {'day': day, 'done': done.toList(), 'notes': notes, 'questCount': questCount};
+  bool get isEmpty => done.isEmpty && focusMinutes == 0 && notes.values.every((v) => v.trim().isEmpty);
+
+  Map<String, Object?> toJson() => {
+    'day': day,
+    'done': done.toList(),
+    'notes': notes,
+    'questCount': questCount,
+    'focusMinutes': focusMinutes,
+  };
 
   factory DayLog.fromJson(Map j) => DayLog(
     j['day'] as String,
     done: Set<String>.from((j['done'] as List?) ?? const []),
     notes: Map<String, String>.from((j['notes'] as Map?) ?? const {}),
     questCount: j['questCount'] as int? ?? 0,
+    focusMinutes: j['focusMinutes'] as int? ?? 0,
   );
+}
+
+/// A quest given a block of time: "timeblock tomorrow" from the daily lens.
+class Timeblock {
+  const Timeblock(this.quest, this.started, this.minutes);
+  final String quest;
+  final DateTime started;
+  final int minutes;
+
+  DateTime get ends => started.add(Duration(minutes: minutes));
+  Duration left(DateTime now) {
+    final d = ends.difference(now);
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  bool over(DateTime now) => !now.isBefore(ends);
+
+  Map<String, Object?> toJson() => {'quest': quest, 'started': started.toIso8601String(), 'minutes': minutes};
+  factory Timeblock.fromJson(Map j) => Timeblock(j['quest'] as String, DateTime.parse(j['started'] as String), j['minutes'] as int);
 }
 
 /// One layer of digging: the question the model asked and what you answered.

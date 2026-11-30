@@ -1,16 +1,58 @@
+import 'dart:async';
+
 import 'package:base_core/base_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/evolve_data.dart';
 import '../data/protocol.dart';
 import '../widgets/bits.dart';
+import 'focus_page.dart';
 import 'interrupt_page.dart';
 import 'question_page.dart';
 
 /// Home: before the reset, the way into it; after, today's quests and the
 /// question the time of day brings.
-class TodayPage extends StatelessWidget {
+class TodayPage extends StatefulWidget {
   const TodayPage(BuildContext context, {super.key});
+
+  @override
+  State<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends State<TodayPage> {
+  StreamSubscription<String?>? _taps;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    final data = EvolveData.of(context);
+    // A reminder tapped opens its question; the timeblock one opens the timer.
+    _taps = data.reminders.taps.listen(_open);
+    // The reminder that opened the app, once per run (this page is rebuilt with each tab).
+    if (!data.launchHandled) {
+      data.launchHandled = true;
+      data.reminders.launchPayload().then(_open);
+    }
+    // The timeblock line counts down.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) => mounted && data.timeblock != null ? setState(() {}) : null);
+  }
+
+  void _open(String? payload) {
+    if (payload == null || !mounted) return;
+    if (payload == 'timer') {
+      pushPage(context, const FocusPage());
+    } else if (Protocol.interrupts.any((i) => i.id == payload)) {
+      pushPage(context, InterruptPage(Protocol.interrupt(payload)));
+    }
+  }
+
+  @override
+  void dispose() {
+    _taps?.cancel();
+    _tick?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +133,9 @@ class TodayPage extends StatelessWidget {
       else
         MarkedText('$streak-day streak.', mark: '$streak-day', style: context.type.title),
       const SizedBox(height: SpaceTokens.xs),
-      Meta('${data.xp} XP${boss == null ? '' : ' · boss fight, day $boss'}'),
+      Meta(
+        '${data.xp} XP${boss == null ? '' : ' · boss fight, day $boss'}${t.focusMinutes > 0 ? ' · ${t.focusMinutes} min focused today' : ''}',
+      ),
       SectionHead('quests', note: g.quests.isEmpty ? null : '${t.done.where(g.quests.contains).length} of ${g.quests.length} done today'),
       if (g.quests.isEmpty)
         Door(
@@ -107,6 +151,19 @@ class TodayPage extends StatelessWidget {
             caption: t.done.contains(q) ? '+${EvolveData.xpPerQuest} XP' : null,
             onTap: () => data.toggleQuest(q),
           ),
+      if (data.timeblock != null)
+        Door(
+          data.timeblock!.over(data.clock())
+              ? 'timeblock: time is up'
+              : 'timeblock: ${data.timeblock!.left(data.clock()).inMinutes + 1} min left',
+          meta: data.timeblock!.quest,
+          leading: const DoodleIcon(Doodle.pen, size: SizeTokens.icon),
+          onTap: () => pushPage(context, const FocusPage()),
+        )
+      else if (g.quests.isNotEmpty) ...[
+        const SizedBox(height: SpaceTokens.s),
+        HandLink('start a timeblock', onPressed: () => startTimeblock(context, data)),
+      ],
       if (g.antiVision.isNotEmpty || g.vision.isNotEmpty) ...[
         const SectionHead('remember'),
         if (g.vision.isNotEmpty) ItemRow('win', meta: g.vision),

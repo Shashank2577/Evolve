@@ -15,6 +15,8 @@ workspace:
   - packages/base_ai
   - packages/base_ai_native
   - packages/base_core
+  - packages/base_reminders
+  - packages/base_voice
 
 dependencies:
   base_ai: any
@@ -22,6 +24,8 @@ dependencies:
   base_core: any
   base_design: any
   base_models: any
+  base_reminders: any
+  base_voice: any
   flutter:
     sdk: flutter
 
@@ -32,6 +36,8 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  # The device test checks the microphone plugin base_voice uses.
+  record: any
   flutter_lints: ^6.0.0
 
 flutter:

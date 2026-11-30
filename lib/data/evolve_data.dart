@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:base_core/base_core.dart';
+import 'package:base_reminders/base_reminders.dart';
 import 'package:flutter/widgets.dart';
 
 import 'models.dart';
@@ -8,7 +11,7 @@ import 'protocol.dart';
 /// in progress (and past ones), the game board, and one log per day played.
 /// One per [BaseServices]; reach it with `EvolveData.of(context)`.
 class EvolveData extends ChangeNotifier {
-  EvolveData._(this.services, this.clock) {
+  EvolveData._(this.services, this.clock, this.reminders) {
     services.settings.addListener(_onSettings);
   }
 
@@ -22,6 +25,14 @@ class EvolveData extends ChangeNotifier {
   static const _pastKey = 'evolve.resets';
   static const _gameKey = 'evolve.game';
   static const _daysKey = 'evolve.days';
+  static const _prefsKey = 'evolve.prefs';
+  static const _timerKey = 'evolve.timeblock';
+
+  /// How far ahead the daily reminders are scheduled; opening the app tops them up.
+  static const reminderDays = 7;
+
+  /// Replaced in tests.
+  static Reminders Function() remindersFactory = () => Reminders.forApp('Evolve');
 
   /// XP for each quest ticked off.
   static const xpPerQuest = 10;
@@ -30,14 +41,28 @@ class EvolveData extends ChangeNotifier {
 
   static EvolveData of(BuildContext context) => forServices(BaseScope.of(context));
 
-  static EvolveData forServices(BaseServices s, {DateTime Function()? clock}) =>
-      _instances[s] ??= EvolveData._(s, clock ?? DateTime.now).._load();
+  static EvolveData forServices(BaseServices s, {DateTime Function()? clock, Reminders? reminders}) =>
+      _instances[s] ??= EvolveData._(s, clock ?? DateTime.now, reminders ?? remindersFactory()).._load();
+
+  /// Local notifications (the device schedules them; nothing is sent).
+  final Reminders reminders;
 
   ResetRun? _reset;
   final List<ResetRun> _past = [];
   Game _game = Game();
   final Map<String, DayLog> _days = {};
   bool loaded = false;
+
+  /// Whether the reminder that opened the app has been handled this run.
+  bool launchHandled = false;
+  bool _remindersOn = false;
+  Timeblock? _timeblock;
+
+  /// The six daily questions arrive as notifications.
+  bool get remindersOn => _remindersOn;
+
+  /// The timeblock running now, if any.
+  Timeblock? get timeblock => _timeblock;
   late Future<void> ready;
 
   /// The reset in progress or the last one finished; null before the first.
@@ -61,6 +86,10 @@ class EvolveData extends ChangeNotifier {
       final past = (await _store.read(_pastKey) as List?) ?? const [];
       final g = await _store.read(_gameKey);
       final d = (await _store.read(_daysKey) as List?) ?? const [];
+      final prefs = await _store.read(_prefsKey);
+      final timer = await _store.read(_timerKey);
+      _remindersOn = prefs is Map && prefs['reminders'] == true;
+      _timeblock = timer is Map ? Timeblock.fromJson(timer) : null;
       _reset = r is Map ? ResetRun.fromJson(r) : null;
       _past
         ..clear()
@@ -71,14 +100,20 @@ class EvolveData extends ChangeNotifier {
         ..addEntries(d.cast<Map>().map(DayLog.fromJson).map((x) => MapEntry(x.day, x)));
       loaded = true;
       notifyListeners();
+      // Top the daily reminders up to a week ahead each time the app starts.
+      if (_remindersOn) await _scheduleDaily();
     }();
   }
 
   /// After "wipe everything" the store is empty and onboarding shows again:
   /// forget what is in memory too.
   void _onSettings() {
-    if (!services.settings.onboarded && (_reset != null || !_game.isEmpty || _days.isNotEmpty)) {
+    if (!services.settings.onboarded && (_reset != null || !_game.isEmpty || _days.isNotEmpty || _remindersOn || _timeblock != null)) {
       _reset = null;
+      _remindersOn = false;
+      _timeblock = null;
+      unawaited(reminders.cancelGroup('daily'));
+      unawaited(reminders.cancelGroup('timer'));
       _past.clear();
       _game = Game();
       _days.clear();
@@ -92,6 +127,72 @@ class EvolveData extends ChangeNotifier {
     await _store.write(_pastKey, [for (final r in _past) r.toJson()]);
     await _store.write(_gameKey, _game.toJson());
     await _store.write(_daysKey, [for (final d in _days.values) d.toJson()]);
+    await _store.write(_prefsKey, {'reminders': _remindersOn});
+    await _store.write(_timerKey, _timeblock?.toJson());
+  }
+
+  // ---- reminders
+
+  /// The six timed questions for the next [reminderDays] days, as notifications.
+  List<Reminder> dailyPlan() {
+    final now = clock();
+    return [
+      for (var d = 0; d < reminderDays; d++)
+        for (final i in Protocol.timed)
+          Reminder(
+            at: DateTime(now.year, now.month, now.day + d, i.hour!, i.minute),
+            title: 'evolve · ${i.time}',
+            body: interruptText(i),
+            payload: i.id,
+          ),
+    ];
+  }
+
+  Future<int> _scheduleDaily() => reminders.replaceGroup('daily', dailyPlan(), now: clock());
+
+  /// Turns the daily reminders on (asking for permission) or off. Returns
+  /// false when the person refused notifications.
+  Future<bool> setReminders(bool on) async {
+    if (on && !await reminders.enable()) return false;
+    _remindersOn = on;
+    if (on) {
+      await _scheduleDaily();
+    } else {
+      await reminders.cancelGroup('daily');
+    }
+    await _save();
+    return true;
+  }
+
+  // ---- timeblocks
+
+  static const timeblockLengths = [25, 50, 90];
+
+  /// Starts [minutes] on [quest]; the phone reminds when the time is up
+  /// (if notifications are allowed).
+  Future<void> startTimeblock(String quest, int minutes) async {
+    final t = Timeblock(quest, clock(), minutes);
+    _timeblock = t;
+    await _save();
+    if (reminders.supported && await reminders.enable()) {
+      await reminders.replaceGroup('timer', [
+        Reminder(at: t.ends, title: 'timeblock done', body: '$minutes minutes on "$quest". Tick it off in Evolve.', payload: 'timer'),
+      ], now: clock());
+    }
+  }
+
+  /// Ends the timeblock; the minutes spent count for today, and [done] ticks
+  /// the quest off.
+  Future<void> stopTimeblock({required bool done}) async {
+    final t = _timeblock;
+    if (t == null) return;
+    final now = clock();
+    final spent = (now.isBefore(t.ends) ? now : t.ends).difference(t.started).inMinutes;
+    final d = _dayFor(now)..focusMinutes += spent.clamp(0, t.minutes);
+    if (done && _game.quests.contains(t.quest)) d.done.add(t.quest);
+    _timeblock = null;
+    await reminders.cancelGroup('timer');
+    await _save();
   }
 
   // ---- the reset

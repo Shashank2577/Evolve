@@ -4,6 +4,8 @@
 import 'dart:io';
 
 import 'package:base_core/base_core.dart';
+import 'package:base_reminders/base_reminders.dart';
+import 'package:record/record.dart';
 import 'package:evolve/app_config.dart';
 import 'package:evolve/data/evolve_data.dart';
 import 'package:flutter/foundation.dart';
@@ -53,6 +55,31 @@ void main() {
     expect(p.totalRamMb, greaterThan(0));
   });
 
+  testWidgets('notifications: the phone schedules, lists and cancels reminders', (tester) async {
+    if (!phone) return;
+    // Straight to the plugin: asking for permission would put a system prompt
+    // in front of the test. Scheduling works without it; showing needs it.
+    final b = PluginReminderBackend('Evolve');
+    await b.init((_) {});
+    final base = Reminders.groupBase('e2e');
+    final at = DateTime.now().add(const Duration(days: 2));
+    await b.schedule(base, Reminder(at: at, title: 'evolve · 11:00', body: 'What am I avoiding right now?', payload: 'i.avoid'));
+    await b.schedule(base + 1, Reminder(at: at.add(const Duration(hours: 2)), title: 'evolve · 13:30', body: 'If someone filmed the last two hours…', payload: 'i.filmed'));
+    final pending = await b.pending();
+    debugPrint('pending reminders: ${pending.map((p) => '${p.id} ${p.title}').join(', ')}');
+    expect(pending.map((p) => p.payload), containsAll(['i.avoid', 'i.filmed']));
+    await b.cancel(base);
+    await b.cancel(base + 1);
+    expect((await b.pending()).where((p) => p.id == base || p.id == base + 1), isEmpty);
+  });
+
+  testWidgets('dictation: the microphone plugin is there and records WAV', (tester) async {
+    if (!phone) return;
+    final r = AudioRecorder();
+    expect(await r.isEncoderSupported(AudioEncoder.wav), isTrue);
+    await r.dispose();
+  });
+
   testWidgets('the real stores open: app data and the shared model store', (tester) async {
     final s = await BaseServices.create(appConfig, ai: AiRuntime.demo());
     debugPrint('model store: ${s.models.location.path} (${s.models.location.description})');
@@ -67,7 +94,9 @@ void main() {
   });
 
   testWidgets('a whole reset, the game, a day of play and the mirror', (tester) async {
-    // Real file storage on the device; the scripted engine so the run is the same every time.
+    // Real file storage on the device; the scripted engine so the run is the
+    // same every time; reminders in memory so no permission prompt stops it.
+    EvolveData.remindersFactory = () => Reminders(MemoryReminderBackend());
     final s = await BaseServices.create(appConfig, ai: AiRuntime.demo());
     await s.wipe(releaseModels: false);
     await tester.pumpWidget(BaseApp(config: appConfig, services: Future.value(s)));
@@ -142,6 +171,16 @@ void main() {
     await tapText(tester, 'write 500 words');
     expect(find.text('1-day streak.'), findsOneWidget);
     await shot(tester, '08-today-playing');
+    await tapText(tester, 'start a timeblock');
+    await tapText(tester, '25 min');
+    await shot(tester, '08a-timeblock-pick');
+    await tester.tap(find.widgetWithText(InkButton, 'start'));
+    await settle(tester, 15);
+    expect(find.text('timeblock'), findsOneWidget);
+    await shot(tester, '08b-timeblock');
+    await tester.tap(find.widgetWithText(InkButton, 'done, tick it'));
+    await settle(tester);
+    expect(data.today.done, hasLength(2));
 
     await tapText(tester, 'journal');
     await tester.tap(find.widgetWithText(InkButton, 'read my week'));
