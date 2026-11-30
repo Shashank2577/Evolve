@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="112" alt="Evolve icon: hand-drawn rings with an arrow rising out of them"></p>
+
 # evolve.
 
 **Spend one day finding the life you refuse and the one you want, then play it like a game.**
@@ -139,7 +141,7 @@ The letter is blunt: *"Do not attempt to outsource this contemplation to AI."* S
 | **suggest quests** | game → quests | Three daily actions for your boss fight, each under 8 words and doable in 90 minutes. One tap adds it |
 | **read my week** | journal | Reads your last 7 days (answers and quests done) against your vision and anti-vision. Three bullets on what your *behaviour* suggests you want, then one question |
 
-**The models.** All of these run on the phone through the platform's engines (LiteRT-LM): **Gemma 4 E2B** (about 2.6 GB, for phones with about 6 GB of RAM) or **Gemma 3 270M** for smaller phones. Both are optional, and the app works fully without them. Get one from *settings → models*. If another app of the same vendor already downloaded it, Evolve uses that copy and nothing is downloaded twice.
+**The models.** All of these run on the phone through the platform's engines (LiteRT-LM): **Gemma 4 E2B** (about 2.6 GB, for phones with about 6 GB of RAM) or **Gemma 3 270M** for smaller phones. Both are optional, and the app works fully without them. **Models are never inside the app download**: every app of the vendor (PhoneDots, Burrow, Evolve) keeps them in one shared folder on the device, so if PhoneDots already downloaded Gemma, Evolve uses that copy and nothing is downloaded again. On Android this works between apps signed with the same key; on iPhone and Mac it needs the App Group, which needs a signed build (the unsigned test builds keep their own copy). A model no app has yet is fetched once, from *settings → models*.
 
 **Where no model runs** (web, Windows, Linux, and the tests) each feature has a **written stand-in** that says so on the page, such as *"Demo: written by Evolve, not a model"*. The stand-ins are fixed probing questions, your own sentences put end to end, or your shortest sentences as drafts. They never pretend to be AI.
 
@@ -235,7 +237,7 @@ flutter run                 # a connected Android phone or iPhone, or -d chrome 
 flutter analyze && flutter test
 ```
 
-Real inference runs on **Android, iOS and macOS** (`nativeAi: true`, LiteRT-LM through `base_ai_native`). Download Gemma in *settings → models*. Release APKs are arm64 only; debug builds keep every ABI so they run on emulators.
+Real inference runs on **Android, iOS and macOS** (`nativeAi: true`, LiteRT-LM through `base_ai_native`). Download Gemma in *settings → models*. Release APKs are arm64 only; debug builds keep every ABI so they run on emulators. The APK bundles only the on-device engines Evolve uses (LiteRT-LM for Gemma, and Voz for dictation, set in `android/gradle.properties`).
 
 ---
 

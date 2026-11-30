@@ -39,7 +39,12 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Release APK with the real engines (arm64)
-        run: flutter build apk --release && ls -la build/app/outputs/flutter-apk/
+        run: |
+          flutter build apk --release
+          SIZE=$(stat -c %s build/app/outputs/flutter-apk/app-release.apk)
+          echo "Release APK: $((SIZE / 1000000)) MB"
+          # Guard: Evolve bundles LiteRT-LM and Voz only (android/gradle.properties).
+          [ "$SIZE" -lt 200000000 ] || { echo "APK over 200 MB: check baseAiNative.desertAnt"; exit 1; }
       - name: Run on the emulator
         timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2

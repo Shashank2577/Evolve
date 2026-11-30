@@ -17,6 +17,8 @@ final appConfig = BaseAppConfig(
   tagline: 'Spend one day finding the life you refuse and the one you want, then play it like a game. It all stays on this device.',
   welcomeMark: 'one day',
   welcomeDoodle: Doodle.spark,
+  // Evolve's own marker colour: sage, for growth (PhoneDots and Burrow are yellow).
+  marker: MarkerTint.sage,
   tabs: const [
     BaseTab('today', TodayPage.new),
     BaseTab('reset', ResetPage.new),

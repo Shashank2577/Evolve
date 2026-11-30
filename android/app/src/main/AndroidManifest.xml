@@ -4,7 +4,7 @@
     <!-- Reminders (base_reminders): scheduled again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="evolve"
+        android:label="Evolve"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- Reminders (base_reminders): show scheduled notifications, and keep them after a restart or update. -->

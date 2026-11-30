@@ -185,7 +185,7 @@ jobs:
             echo '- **Mac** (`*-macos-arm64-unsigned.zip`, Apple silicon, macOS 14+): unzip, move to Applications, right-click → Open the first time. Not notarised.'
             echo '- **Linux, Windows, web**: the app works fully; the AI features use a labelled written stand-in (the on-device models run on Android, iPhone and Mac).'
             echo
-            echo '**On-device AI**: open settings → models and download Gemma 4 E2B (about 2.6 GB) or Gemma 3 270M for the mirror, and Voz (about 470 MB) for speaking instead of typing. Downloaded once, used on the device only.'
+            echo '**On-device AI models are shared, not bundled.** They are not in the app download. All apps of the vendor (PhoneDots, Burrow, Evolve) keep them in one shared folder on the device, so a model another app already downloaded is used as it is, with nothing downloaded again (Android: apps signed with the same key; iPhone/Mac: the App Group, which needs a signed build). Only a model no app has yet is fetched, once, when you ask for it in settings → models: Gemma 4 E2B (about 2.6 GB) or Gemma 3 270M for the mirror, Voz (about 470 MB) for speaking instead of typing.'
             if [ "$PRE" = true ]; then echo; echo "Some files are unsigned or test-signed: this is a pre-release, for testing."; fi
           } > "$RUNNER_TEMP/notes.md"
       - uses: softprops/action-gh-release@v2
