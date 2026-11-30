@@ -1,0 +1,112 @@
+name: End to end
+
+# The whole app on an Android emulator and an iOS simulator, with screenshots,
+# plus release builds with the real on-device engines (LiteRT-LM) for both.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.9
+
+jobs:
+  android:
+    name: Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Release APK with the real engines (arm64)
+        run: flutter build apk --release && ls -la build/app/outputs/flutter-apk/
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_SHOTS: build/e2e/android
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-android
+          path: build/e2e/android
+          if-no-files-found: warn
+
+  ios:
+    name: iOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      # Swift packages are fetched by git; skip LFS payloads (none are needed to build).
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      # LiteRT-LM's Swift package needs Xcode 26.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: |
+          xcodebuild -version
+          flutter config --enable-swift-package-manager
+          flutter pub get
+      - name: Release build for iPhone with the real engines (unsigned)
+        run: flutter build ios --release --no-codesign && ls build/ios/iphoneos/Runner.app/Frameworks || true
+      - name: Boot a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          ios=[(k,v) for k,v in d.items() if 'iOS' in k]
+          ios.sort(key=lambda kv: [int(x) for x in kv[0].split('iOS-')[-1].split('-')])
+          for k,v in reversed(ios):
+              for dev in v:
+                  if dev['name'].startswith('iPhone'):
+                      print(dev['udid']); sys.exit()
+          ")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices booted
+      - name: Run on the simulator
+        env:
+          E2E_SHOTS: build/e2e/ios
+        run: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d ${{ steps.sim.outputs.udid }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-ios
+          path: build/e2e/ios
+          if-no-files-found: warn

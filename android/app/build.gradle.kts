@@ -29,9 +29,6 @@ android {
         // and be identical in every app of the vendor, or they stop sharing models.
         manifestPlaceholders["baseModelsPermission"] = "com.showcase.permission.SHARED_MODELS"
         manifestPlaceholders["baseModelsDiscoveryAction"] = "com.showcase.action.SHARED_MODELS"
-        // arm64 only: every current phone is arm64, and LiteRT-LM (Gemma) brings
-        // its native code per ABI.
-        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     packaging {
@@ -72,6 +69,10 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release") ?: vendor ?: signingConfigs.getByName("debug")
+            // Release is arm64 only: every current phone is arm64, and LiteRT-LM
+            // (Gemma) brings its native code per ABI. Debug keeps every ABI, so the
+            // end-to-end tests run on an x86_64 emulator (.github/workflows/e2e.yml).
+            ndk { abiFilters += listOf("arm64-v8a") }
         }
     }
 }
