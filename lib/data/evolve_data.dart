@@ -46,7 +46,10 @@ class EvolveData extends ChangeNotifier {
   Game get game => _game;
 
   /// Days with something in them, newest first.
-  List<DayLog> get days => [for (final d in _days.values) if (!d.isEmpty) d]..sort((a, b) => b.day.compareTo(a.day));
+  List<DayLog> get days => [
+    for (final d in _days.values)
+      if (!d.isEmpty) d,
+  ]..sort((a, b) => b.day.compareTo(a.day));
 
   DayLog get today => _days[dayKey(clock())] ?? DayLog(dayKey(clock()), questCount: _game.quests.length);
 
@@ -116,6 +119,37 @@ class EvolveData extends ChangeNotifier {
     final r = _reset ?? await startReset();
     r.pushes[id] = question.trim();
     await _save();
+  }
+
+  Future<void> setThread(String id, List<Dig> layers) async {
+    final r = _reset ?? await startReset();
+    r.threads[id] = List.of(layers);
+    await _save();
+  }
+
+  Future<void> setTuesdays(Tuesdays t) async {
+    final r = _reset ?? await startReset();
+    r.tuesdays = t;
+    await _save();
+  }
+
+  /// Adds a quest to the board (no duplicates).
+  Future<void> addQuest(String quest) async {
+    final q = Game.cleanLine(quest);
+    if (q.isEmpty || _game.quests.contains(q)) return;
+    _game.quests = [..._game.quests, q];
+    _dayFor(clock()).questCount = _game.quests.length;
+    await _save();
+  }
+
+  /// All you wrote for these question ids, as one text (for the model).
+  String answersFor(Iterable<String> ids) {
+    final r = _reset;
+    if (r == null) return '';
+    return [
+      for (final id in ids)
+        if (r.answered(id)) '${Protocol.written.where((q) => q.id == id).map((q) => q.title).firstOrNull ?? id}: ${r.answer(id)}',
+    ].join('\n');
   }
 
   /// The board as the evening answers fill it: compressed anti-vision and
@@ -203,7 +237,10 @@ class EvolveData extends ChangeNotifier {
   /// Notes from the last [n] days (newest first), for the mirror.
   List<DayLog> lastDays(int n) {
     final from = dayKey(clock().subtract(Duration(days: n - 1)));
-    return [for (final d in days) if (d.day.compareTo(from) >= 0) d];
+    return [
+      for (final d in days)
+        if (d.day.compareTo(from) >= 0) d,
+    ];
   }
 
   /// The identity the reset said you would have to give up (for the walking question).

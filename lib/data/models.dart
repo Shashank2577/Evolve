@@ -1,6 +1,7 @@
 import 'protocol.dart';
 
-String dayKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String dayKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 DateTime parseDay(String key) {
   final p = key.split('-').map(int.parse).toList();
@@ -9,9 +10,16 @@ DateTime parseDay(String key) {
 
 /// One run of the one-day reset. Done once a year, or whenever you are fed up.
 class ResetRun {
-  ResetRun({required this.started, Map<String, String>? answers, Map<String, String>? pushes, this.finished})
-    : answers = answers ?? {},
-      pushes = pushes ?? {};
+  ResetRun({
+    required this.started,
+    Map<String, String>? answers,
+    Map<String, String>? pushes,
+    Map<String, List<Dig>>? threads,
+    this.tuesdays,
+    this.finished,
+  }) : answers = answers ?? {},
+       pushes = pushes ?? {},
+       threads = threads ?? {};
 
   final DateTime started;
 
@@ -20,6 +28,12 @@ class ResetRun {
 
   /// Question id → the follow-up question the model asked about your answer.
   final Map<String, String> pushes;
+
+  /// Question id → the layers you dug below your answer.
+  final Map<String, List<Dig>> threads;
+
+  /// The two Tuesdays the model wrote from your answers, once asked for.
+  Tuesdays? tuesdays;
   DateTime? finished;
 
   String answer(String id) => answers[id]?.trim() ?? '';
@@ -49,6 +63,10 @@ class ResetRun {
     'started': started.toIso8601String(),
     'answers': answers,
     'pushes': pushes,
+    'threads': {
+      for (final e in threads.entries) e.key: [for (final d in e.value) d.toJson()],
+    },
+    'tuesdays': tuesdays?.toJson(),
     'finished': finished?.toIso8601String(),
   };
 
@@ -56,6 +74,11 @@ class ResetRun {
     started: DateTime.parse(j['started'] as String),
     answers: Map<String, String>.from((j['answers'] as Map?) ?? const {}),
     pushes: Map<String, String>.from((j['pushes'] as Map?) ?? const {}),
+    threads: {
+      for (final e in ((j['threads'] as Map?) ?? const {}).entries)
+        e.key as String: [for (final d in (e.value as List)) Dig.fromJson(d as Map)],
+    },
+    tuesdays: j['tuesdays'] is Map ? Tuesdays.fromJson(j['tuesdays'] as Map) : null,
     finished: j['finished'] == null ? null : DateTime.parse(j['finished'] as String),
   );
 }
@@ -103,7 +126,10 @@ class Game {
 
   void set(Piece p, String value, {DateTime? now}) {
     final v = value.trim();
-    final lines = [for (final l in v.split('\n')) if (cleanLine(l).isNotEmpty) cleanLine(l)];
+    final lines = [
+      for (final l in v.split('\n'))
+        if (cleanLine(l).isNotEmpty) cleanLine(l),
+    ];
     switch (p) {
       case Piece.vision:
         vision = v;
@@ -152,9 +178,7 @@ class Game {
 
 /// One day of play: the quests done and the interrupts answered.
 class DayLog {
-  DayLog(this.day, {Set<String>? done, Map<String, String>? notes, this.questCount = 0})
-    : done = done ?? {},
-      notes = notes ?? {};
+  DayLog(this.day, {Set<String>? done, Map<String, String>? notes, this.questCount = 0}) : done = done ?? {}, notes = notes ?? {};
 
   /// yyyy-mm-dd
   final String day;
@@ -177,5 +201,33 @@ class DayLog {
     done: Set<String>.from((j['done'] as List?) ?? const []),
     notes: Map<String, String>.from((j['notes'] as Map?) ?? const {}),
     questCount: j['questCount'] as int? ?? 0,
+  );
+}
+
+/// One layer of digging: the question the model asked and what you answered.
+class Dig {
+  const Dig(this.question, this.answer);
+  final String question;
+  final String answer;
+
+  Map<String, Object?> toJson() => {'q': question, 'a': answer};
+  factory Dig.fromJson(Map j) => Dig(j['q'] as String? ?? '', j['a'] as String? ?? '');
+}
+
+/// The average Tuesday you refuse (five years of nothing changing) and the one
+/// you want (three years out), written as scenes from your own answers.
+class Tuesdays {
+  const Tuesdays({required this.refuse, required this.want, required this.byModel, this.modelName});
+  final String refuse;
+  final String want;
+  final bool byModel;
+  final String? modelName;
+
+  Map<String, Object?> toJson() => {'refuse': refuse, 'want': want, 'byModel': byModel, 'modelName': modelName};
+  factory Tuesdays.fromJson(Map j) => Tuesdays(
+    refuse: j['refuse'] as String? ?? '',
+    want: j['want'] as String? ?? '',
+    byModel: j['byModel'] as bool? ?? false,
+    modelName: j['modelName'] as String?,
   );
 }

@@ -67,10 +67,13 @@ class Mirror {
       for (final e in d.notes.entries.where((e) => e.value.trim().isNotEmpty)) {
         notes.writeln('- asked "${data.interruptText(Protocol.interrupt(e.key))}": ${e.value.trim()}');
       }
-      if (d.questCount > 0) notes.writeln('- did ${d.done.length} of ${d.questCount} daily quests${d.done.isEmpty ? '' : ': ${d.done.join('; ')}'}');
+      if (d.questCount > 0) {
+        notes.writeln('- did ${d.done.length} of ${d.questCount} daily quests${d.done.isEmpty ? '' : ': ${d.done.join('; ')}'}');
+      }
     }
     final g = data.game;
-    final prompt = 'What they want (vision): ${g.vision.isEmpty ? '(not written)' : g.vision}\n'
+    final prompt =
+        'What they want (vision): ${g.vision.isEmpty ? '(not written)' : g.vision}\n'
         'What they refuse (anti-vision): ${g.antiVision.isEmpty ? '(not written)' : g.antiVision}\n'
         'Their one-month project: ${g.boss.isEmpty ? '(not written)' : g.boss}\n\n'
         'Their notes:\n$notes';
@@ -79,9 +82,111 @@ class Mirror {
     return MirrorReply(out.trim(), byModel: true, modelName: _name);
   }
 
+  static const digLayers = 5;
+
+  static const digSystem =
+      'You help a person dig below their own answer, one layer at a time, like a patient interviewer. You never answer '
+      'for them, never advise, never praise or reassure. Each turn, read everything they have said and ask exactly ONE '
+      'short question, under 25 words, that goes one layer deeper than their last reply: toward the fear, the payoff '
+      'of staying the same, or the belief underneath. Use their words. Reply with the question only.';
+
+  /// The next layer down: a question about the last thing you wrote.
+  Future<MirrorReply> dig(String question, String answer, List<Dig> layers) async {
+    final last = layers.length + 1 >= digLayers;
+    if (services.ai.isDemo) return MirrorReply(demoDig(layers.length), byModel: false);
+    final history = <EngineTurn>[
+      EngineTurn(role: TurnRole.user, text: 'The question I was asked: $question\n\nWhat I wrote: $answer'),
+      for (final d in layers) ...[EngineTurn(role: TurnRole.model, text: d.question), EngineTurn(role: TurnRole.user, text: d.answer)],
+      if (last) const EngineTurn(role: TurnRole.user, text: '(This is the last layer: ask for the one sentence underneath all of it.)'),
+    ];
+    final out = await _complete(digSystem, '', history: history, maxTokens: 96);
+    services.ledger.add(AppLedger.pushes);
+    return MirrorReply(_oneQuestion(out), byModel: true, modelName: _name);
+  }
+
+  static const tuesdaySystem =
+      'You turn a person\'s own notes into one short scene of an ordinary Tuesday, in the second person and present '
+      'tense ("You wake up..."), from waking to 10pm. Use ONLY details they wrote; where they gave none, keep it plain. '
+      'No advice, no moral, no title, no lists. 90 to 140 words.';
+
+  /// Both Tuesdays as scenes, from the anti-vision and vision answers.
+  Future<Tuesdays> tuesdays(EvolveData data) async {
+    final refuseNotes = data.answersFor(const ['anti.five', 'pain.tolerate', 'pain.complaints', 'anti.ten']);
+    final wantNotes = data.answersFor(const ['vision.tuesday', 'vision.identity', 'vision.week']);
+    if (services.ai.isDemo) {
+      return Tuesdays(refuse: demoTuesday(refuseNotes, want: false), want: demoTuesday(wantNotes, want: true), byModel: false);
+    }
+    final refuse = await _complete(
+      tuesdaySystem,
+      'Nothing in this person\'s life changes for five years. Write that Tuesday.\n\nTheir notes:\n$refuseNotes',
+      maxTokens: 320,
+      temperature: 0.8,
+    );
+    final want = await _complete(
+      tuesdaySystem,
+      'Three years from now this person lives the life they want. Write that Tuesday.\n\nTheir notes:\n$wantNotes',
+      maxTokens: 320,
+      temperature: 0.8,
+    );
+    services.ledger.add(AppLedger.scenes);
+    return Tuesdays(refuse: refuse.trim(), want: want.trim(), byModel: true, modelName: _name);
+  }
+
+  /// Which morning answers each evening sentence is drawn from.
+  static const draftSources = {
+    'eve.refuse': ['anti.five', 'anti.ten', 'anti.end', 'pain.tolerate'],
+    'eve.building': ['vision.tuesday', 'vision.identity', 'vision.week'],
+    'eve.enemy': ['pain.behaviour', 'anti.embarrassing', 'anti.protect', 'anti.identity', 'eve.stuck'],
+  };
+
+  static const draftSystem =
+      'You help a person compress their own notes into one sentence. Offer three different drafts, each a single '
+      'sentence under 25 words, in the first person, built from their own words and images. They will rewrite it; '
+      'do not polish it into a slogan. One draft per line, no numbering, nothing else.';
+
+  /// Three one-sentence drafts for an evening question, from your morning answers.
+  Future<List<String>> drafts(String questionId, String question, EvolveData data) async {
+    final notes = data.answersFor(draftSources[questionId] ?? const []);
+    if (notes.isEmpty) return const [];
+    if (services.ai.isDemo) return demoDrafts(notes);
+    final out = await _complete(draftSystem, 'The sentence to write: $question\n\nTheir notes:\n$notes', maxTokens: 160, temperature: 0.8);
+    services.ledger.add(AppLedger.drafts);
+    return _lines(out).take(3).toList();
+  }
+
+  static const questSystem =
+      'You suggest daily actions for a person\'s one-month project. Three actions, each under 8 words, that the person '
+      'they are becoming would simply do today, each doable in under 90 minutes and easy to tick off. Lowercase, no '
+      'numbering, one per line, nothing else.';
+
+  /// Three daily quests for the boss fight.
+  Future<List<String>> questIdeas(Game game) async {
+    final boss = game.boss.trim();
+    if (boss.isEmpty) return const [];
+    if (services.ai.isDemo) return demoQuests(game);
+    final out = await _complete(
+      questSystem,
+      'The one-month project: $boss\nThe one-year goal: ${game.mission}\nAlready doing: ${game.quests.join('; ')}',
+      maxTokens: 80,
+    );
+    services.ledger.add(AppLedger.quests);
+    return _lines(out).map(Game.cleanLine).where((q) => q.isNotEmpty && !game.quests.contains(q)).take(3).toList();
+  }
+
+  static Iterable<String> _lines(String raw) => raw
+      .split('\n')
+      .map((l) => Game.cleanLine(l).replaceAll(RegExp(r'^["“]|["”]$'), '').trim())
+      .where((l) => l.isNotEmpty && !l.endsWith(':'));
+
   String get _name => services.models.spec(modelId!).name;
 
-  Future<String> _complete(String system, String prompt, {required int maxTokens}) async {
+  Future<String> _complete(
+    String system,
+    String prompt, {
+    required int maxTokens,
+    List<EngineTurn>? history,
+    double temperature = 0.6,
+  }) async {
     final id = modelId;
     if (id == null) throw StateError('no model on this device yet');
     final spec = services.models.spec(id);
@@ -95,8 +200,8 @@ class Mirror {
           modelId: id,
           sessionId: session,
           systemPrompt: system,
-          history: [EngineTurn(role: TurnRole.user, text: prompt)],
-          sampler: SamplerSettings(temperature: 0.6, topK: 40, topP: 0.9, maxTokens: maxTokens),
+          history: history ?? [EngineTurn(role: TurnRole.user, text: prompt)],
+          sampler: SamplerSettings(temperature: temperature, topK: 40, topP: 0.9, maxTokens: maxTokens),
         ),
       )) {
         if (e is TokenEvent) out.write(e.text);
@@ -136,21 +241,58 @@ class Mirror {
     return _pushes[answer.trim().length % _pushes.length];
   }
 
+  static const _digs = [
+    'And under that, what are you afraid would happen?',
+    'What do you get out of things staying exactly as they are?',
+    'Whose voice is that, originally?',
+    'If that belief were wrong, what would you have to do on Monday?',
+    'Say it in one sentence: what is underneath all of this?',
+  ];
+
+  static String demoDig(int layer) => _digs[layer.clamp(0, _digs.length - 1)];
+
+  static List<String> _sentences(String notes) => [
+    for (final line in notes.split('\n'))
+      for (final s in line.replaceFirst(RegExp(r'^[^:]{1,40}: '), '').split(RegExp(r'(?<=[.!?])\s+')))
+        if (s.trim().length > 12) s.trim(),
+  ];
+
+  static String demoTuesday(String notes, {required bool want}) {
+    final s = _sentences(notes);
+    if (s.isEmpty) return want ? 'Answer "a Tuesday in three years" first.' : 'Answer "five more years" first.';
+    return 'In your own words, put end to end:\n\n${s.take(6).join(' ')}';
+  }
+
+  static List<String> demoDrafts(String notes) {
+    final s = _sentences(notes)..sort((a, b) => a.length.compareTo(b.length));
+    return s.where((x) => x.length <= 140).take(3).toList();
+  }
+
+  static List<String> demoQuests(Game g) => [
+    for (final q in const ['60 focused minutes on the boss fight', 'ship one small piece, however rough', 'read the stake out loud once'])
+      if (!g.quests.contains(q)) q,
+  ];
+
   static String demoWeek(EvolveData data, List<DayLog> days) {
     if (days.isEmpty) return 'Nothing written in the last 7 days yet. Answer a question from the today page and come back.';
     final done = days.fold(0, (n, d) => n + d.done.length);
     final asked = days.fold(0, (n, d) => n + d.questCount);
     final notes = days.fold(0, (n, d) => n + d.notes.values.where((v) => v.trim().isNotEmpty).length);
-    final alive = [for (final d in days) if ((d.notes['i.alive'] ?? '').trim().isNotEmpty) d.notes['i.alive']!.trim()];
+    final alive = [
+      for (final d in days)
+        if ((d.notes['i.alive'] ?? '').trim().isNotEmpty) d.notes['i.alive']!.trim(),
+    ];
     final b = StringBuffer()
       ..writeln('- In ${days.length} ${days.length == 1 ? 'day' : 'days'} you answered $notes ${notes == 1 ? 'question' : 'questions'}.')
       ..writeln(asked == 0 ? '- No daily quests yet.' : '- You did $done of $asked daily quests.');
     if (alive.isNotEmpty) b.writeln('- Most alive, in your words: "${alive.first}"');
     b
       ..writeln()
-      ..write(asked > 0 && done * 2 < asked
-          ? 'What were you doing instead of the quests, and what did that protect?'
-          : 'What would your notes look like if you were already the person in your vision?');
+      ..write(
+        asked > 0 && done * 2 < asked
+            ? 'What were you doing instead of the quests, and what did that protect?'
+            : 'What would your notes look like if you were already the person in your vision?',
+      );
     return b.toString();
   }
 }

@@ -60,51 +60,150 @@ class Interrupt {
 abstract final class Protocol {
   static const written = <Question>[
     // Part 1, morning: psychological excavation.
-    Question('pain.tolerate', Part.morning, 'the pain', 'what I tolerate',
-        "What is the dull and persistent dissatisfaction you've learned to live with? Not the deep suffering but what you've learned to tolerate.",
-        hint: "If you don't hate it, you will tolerate it."),
-    Question('pain.complaints', Part.morning, 'the pain', 'three complaints',
-        "What do you complain about repeatedly but never actually change? Write down the three complaints you've voiced most often in the past year."),
-    Question('pain.behaviour', Part.morning, 'the pain', 'what my behaviour wants',
-        'For each complaint: what would someone who watched your behavior (not your words) conclude that you actually want?'),
-    Question('pain.unbearable', Part.morning, 'the pain', 'the unbearable truth',
-        'What truth about your current life would be unbearable to admit to someone you deeply respect?'),
-    Question('anti.five', Part.morning, 'anti-vision', 'five more years',
-        "If absolutely nothing changes for the next five years, describe an average Tuesday. Where do you wake up? What does your body feel like? What's the first thing you think about? Who's around you? What do you do between 9am and 6pm? How do you feel at 10pm?"),
-    Question('anti.ten', Part.morning, 'anti-vision', 'ten more years',
-        "Now do it for ten years. What have you missed? What opportunities closed? Who gave up on you? What do people say about you when you're not in the room?"),
-    Question('anti.end', Part.morning, 'anti-vision', 'the safe version',
-        "You're at the end of your life. You lived the safe version. You never broke the pattern. What was the cost? What did you never let yourself feel, try, or become?"),
-    Question('anti.who', Part.morning, 'anti-vision', 'who is already there',
-        'Who in your life is already living the future you just described? Someone five, ten, twenty years ahead on the same trajectory? What do you feel when you think about becoming them?'),
-    Question('anti.identity', Part.morning, 'anti-vision', 'the identity to drop',
-        'What identity would you have to give up to actually change? ("I am the type of person who...") What would it cost you socially to no longer be that person?'),
-    Question('anti.embarrassing', Part.morning, 'anti-vision', 'the embarrassing reason',
-        "What is the most embarrassing reason you haven't changed? The one that makes you sound weak, scared, or lazy rather than reasonable?"),
-    Question('anti.protect', Part.morning, 'anti-vision', 'what I protect',
-        'If your current behavior is a form of self-protection, what exactly are you protecting? And what is that protection costing you?'),
-    Question('vision.tuesday', Part.morning, 'vision', 'a Tuesday in three years',
-        'Forget practicality for a minute. If you could snap your fingers and be living a different life in three years, not what is realistic but what you actually want, what does an average Tuesday look like? Same level of detail as the five-year Tuesday.'),
-    Question('vision.identity', Part.morning, 'vision', 'who I would be',
-        'What would you have to believe about yourself for that life to feel natural rather than forced? Write the identity statement: "I am the type of person who..."'),
-    Question('vision.week', Part.morning, 'vision', 'one thing this week',
-        'What is one thing you would do this week if you were already that person?'),
+    Question(
+      'pain.tolerate',
+      Part.morning,
+      'the pain',
+      'what I tolerate',
+      "What is the dull and persistent dissatisfaction you've learned to live with? Not the deep suffering but what you've learned to tolerate.",
+      hint: "If you don't hate it, you will tolerate it.",
+    ),
+    Question(
+      'pain.complaints',
+      Part.morning,
+      'the pain',
+      'three complaints',
+      "What do you complain about repeatedly but never actually change? Write down the three complaints you've voiced most often in the past year.",
+    ),
+    Question(
+      'pain.behaviour',
+      Part.morning,
+      'the pain',
+      'what my behaviour wants',
+      'For each complaint: what would someone who watched your behavior (not your words) conclude that you actually want?',
+    ),
+    Question(
+      'pain.unbearable',
+      Part.morning,
+      'the pain',
+      'the unbearable truth',
+      'What truth about your current life would be unbearable to admit to someone you deeply respect?',
+    ),
+    Question(
+      'anti.five',
+      Part.morning,
+      'anti-vision',
+      'five more years',
+      "If absolutely nothing changes for the next five years, describe an average Tuesday. Where do you wake up? What does your body feel like? What's the first thing you think about? Who's around you? What do you do between 9am and 6pm? How do you feel at 10pm?",
+    ),
+    Question(
+      'anti.ten',
+      Part.morning,
+      'anti-vision',
+      'ten more years',
+      "Now do it for ten years. What have you missed? What opportunities closed? Who gave up on you? What do people say about you when you're not in the room?",
+    ),
+    Question(
+      'anti.end',
+      Part.morning,
+      'anti-vision',
+      'the safe version',
+      "You're at the end of your life. You lived the safe version. You never broke the pattern. What was the cost? What did you never let yourself feel, try, or become?",
+    ),
+    Question(
+      'anti.who',
+      Part.morning,
+      'anti-vision',
+      'who is already there',
+      'Who in your life is already living the future you just described? Someone five, ten, twenty years ahead on the same trajectory? What do you feel when you think about becoming them?',
+    ),
+    Question(
+      'anti.identity',
+      Part.morning,
+      'anti-vision',
+      'the identity to drop',
+      'What identity would you have to give up to actually change? ("I am the type of person who...") What would it cost you socially to no longer be that person?',
+    ),
+    Question(
+      'anti.embarrassing',
+      Part.morning,
+      'anti-vision',
+      'the embarrassing reason',
+      "What is the most embarrassing reason you haven't changed? The one that makes you sound weak, scared, or lazy rather than reasonable?",
+    ),
+    Question(
+      'anti.protect',
+      Part.morning,
+      'anti-vision',
+      'what I protect',
+      'If your current behavior is a form of self-protection, what exactly are you protecting? And what is that protection costing you?',
+    ),
+    Question(
+      'vision.tuesday',
+      Part.morning,
+      'vision',
+      'a Tuesday in three years',
+      'Forget practicality for a minute. If you could snap your fingers and be living a different life in three years, not what is realistic but what you actually want, what does an average Tuesday look like? Same level of detail as the five-year Tuesday.',
+    ),
+    Question(
+      'vision.identity',
+      Part.morning,
+      'vision',
+      'who I would be',
+      'What would you have to believe about yourself for that life to feel natural rather than forced? Write the identity statement: "I am the type of person who..."',
+    ),
+    Question(
+      'vision.week',
+      Part.morning,
+      'vision',
+      'one thing this week',
+      'What is one thing you would do this week if you were already that person?',
+    ),
     // Part 3, evening: synthesis.
-    Question('eve.stuck', Part.evening, 'synthesis', 'why I was stuck',
-        "After today, what feels most true about why you've been stuck?"),
-    Question('eve.enemy', Part.evening, 'synthesis', 'the enemy',
-        'What is the actual enemy? Name it clearly. Not circumstances. Not other people. The internal pattern or belief that has been running the show.'),
-    Question('eve.refuse', Part.evening, 'synthesis', 'what I refuse',
-        'Write a single sentence that captures what you refuse to let your life become. This is your anti-vision compressed. It should make you feel something when you read it.'),
-    Question('eve.building', Part.evening, 'synthesis', "what I'm building",
-        "Write a single sentence that captures what you're building toward, knowing it will evolve. This is your vision, version one."),
-    Question('lens.year', Part.evening, 'lenses', 'the one-year lens',
-        "What would have to be true in one year for you to know you've broken the old pattern? One concrete thing."),
-    Question('lens.month', Part.evening, 'lenses', 'the one-month lens',
-        'What would have to be true in one month for the one-year lens to remain possible?'),
-    Question('lens.day', Part.evening, 'lenses', 'the daily lens',
-        "What are two or three actions you can timeblock tomorrow that the person you're becoming would simply do?",
-        hint: 'One per line: each becomes a daily quest.'),
+    Question('eve.stuck', Part.evening, 'synthesis', 'why I was stuck', "After today, what feels most true about why you've been stuck?"),
+    Question(
+      'eve.enemy',
+      Part.evening,
+      'synthesis',
+      'the enemy',
+      'What is the actual enemy? Name it clearly. Not circumstances. Not other people. The internal pattern or belief that has been running the show.',
+    ),
+    Question(
+      'eve.refuse',
+      Part.evening,
+      'synthesis',
+      'what I refuse',
+      'Write a single sentence that captures what you refuse to let your life become. This is your anti-vision compressed. It should make you feel something when you read it.',
+    ),
+    Question(
+      'eve.building',
+      Part.evening,
+      'synthesis',
+      "what I'm building",
+      "Write a single sentence that captures what you're building toward, knowing it will evolve. This is your vision, version one.",
+    ),
+    Question(
+      'lens.year',
+      Part.evening,
+      'lenses',
+      'the one-year lens',
+      "What would have to be true in one year for you to know you've broken the old pattern? One concrete thing.",
+    ),
+    Question(
+      'lens.month',
+      Part.evening,
+      'lenses',
+      'the one-month lens',
+      'What would have to be true in one month for the one-year lens to remain possible?',
+    ),
+    Question(
+      'lens.day',
+      Part.evening,
+      'lenses',
+      'the daily lens',
+      "What are two or three actions you can timeblock tomorrow that the person you're becoming would simply do?",
+      hint: 'One per line: each becomes a daily quest.',
+    ),
   ];
 
   static const interrupts = <Interrupt>[
@@ -119,13 +218,19 @@ abstract final class Protocol {
     Interrupt('w.smallest', "What's the smallest version of the person I want to become that I could be tomorrow?"),
   ];
 
-  static List<Question> of(Part p) => [for (final q in written) if (q.part == p) q];
+  static List<Question> of(Part p) => [
+    for (final q in written)
+      if (q.part == p) q,
+  ];
 
   static Question question(String id) => written.firstWhere((q) => q.id == id);
 
   static Interrupt interrupt(String id) => interrupts.firstWhere((i) => i.id == id);
 
-  static List<Interrupt> get timed => [for (final i in interrupts) if (i.timed) i];
+  static List<Interrupt> get timed => [
+    for (final i in interrupts)
+      if (i.timed) i,
+  ];
 
   /// The timed question whose time has come most recently today, or null before 11:00.
   static Interrupt? dueAt(DateTime now) {

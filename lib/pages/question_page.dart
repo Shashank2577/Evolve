@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../data/evolve_data.dart';
 import '../data/protocol.dart';
+import '../logic/mirror.dart';
 import '../widgets/bits.dart';
+import 'dig_page.dart';
 
 /// One question of the reset, one answer in your own words. "next" keeps it
 /// and goes to the next question of the same part.
@@ -70,7 +72,17 @@ class _QuestionPageState extends State<QuestionPage> {
             answer: _answer,
             initial: _data.reset?.pushes[q.id],
             onPushed: (text) => _data.setPush(q.id, text),
+            onDig: () async {
+              await _keep(go: false);
+              if (context.mounted) await pushPage(context, DigPage(q, _answer.text.trim()));
+              if (mounted) setState(() {});
+            },
           ),
+          if (Mirror.draftSources.containsKey(q.id)) DraftBox(question: q, answer: _answer),
+          if ((_data.reset?.threads[q.id] ?? const []).isNotEmpty) ...[
+            const SizedBox(height: SpaceTokens.s),
+            Meta('Dug ${_data.reset!.threads[q.id]!.length} of ${Mirror.digLayers} layers under this answer.'),
+          ],
         ],
       ),
     );

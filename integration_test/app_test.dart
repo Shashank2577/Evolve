@@ -88,6 +88,19 @@ void main() {
     expect(find.textContaining('not a model'), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await shot(tester, '02-question');
+
+    await tapText(tester, 'dig deeper');
+    expect(find.text('layer 1 of 5'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'That nothing would be different anyway, so why try.');
+    await tester.tap(find.widgetWithText(InkButton, 'go down'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'Staying tired means nobody expects anything from me.');
+    await tester.tap(find.widgetWithText(InkButton, 'go down'));
+    await settle(tester);
+    expect(find.text('layer 3 of 5'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await shot(tester, '03-dig');
+    await tapText(tester, 'stop here, keep it');
     await tester.tap(find.widgetWithText(InkButton, 'next'));
     await settle(tester);
     await tester.tap(find.byTooltip('back').first);
@@ -104,24 +117,37 @@ void main() {
     await data.answer('i.alive', 'Most alive on the walk; most dead in the 3pm meeting.');
 
     await tapText(tester, 'reset');
-    await shot(tester, '03-reset');
+    await shot(tester, '04-reset');
+    await tapText(tester, 'two Tuesdays');
+    await tester.tap(find.widgetWithText(InkButton, 'write them'));
+    await settle(tester, 20);
+    expect(find.text('the Tuesday you refuse'), findsOneWidget);
+    await shot(tester, '05-tuesdays');
+    await tester.tap(find.byTooltip('back').first);
+    await settle(tester);
     await tapText(tester, 'build the game');
     await tester.tap(find.widgetWithText(InkButton, 'start playing'));
     await settle(tester);
     expect(data.game.quests, hasLength(3));
 
     await tapText(tester, 'game');
-    await shot(tester, '04-game');
+    await shot(tester, '06-game');
+    await tapText(tester, 'suggest quests');
+    await settle(tester, 10);
+    await shot(tester, '07-quest-ideas');
+    await tapText(tester, '60 focused minutes on the boss fight');
+    await tapText(tester, 'done');
+    expect(data.game.quests, hasLength(4));
     await tapText(tester, 'today');
     await tapText(tester, 'write 500 words');
     expect(find.text('1-day streak.'), findsOneWidget);
-    await shot(tester, '05-today-playing');
+    await shot(tester, '08-today-playing');
 
     await tapText(tester, 'journal');
     await tester.tap(find.widgetWithText(InkButton, 'read my week'));
     await settle(tester, 30);
     expect(find.text('the mirror'), findsOneWidget);
-    await shot(tester, '06-journal');
+    await shot(tester, '09-journal');
     expect(tester.takeException(), isNull);
     await s.wipe(releaseModels: false);
   });

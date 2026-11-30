@@ -17,7 +17,19 @@ class AnswersPage extends StatelessWidget {
     return HandPage(
       onBack: () => Navigator.pop(context),
       children: [
-        PageIntro(title: 'the reset', purpose: 'Started ${longDate(context, run.started)}. Your words, as you wrote them.', doodle: Doodle.pen),
+        PageIntro(
+          title: 'the reset',
+          purpose: 'Started ${longDate(context, run.started)}. Your words, as you wrote them.',
+          doodle: Doodle.pen,
+        ),
+        if (run.tuesdays != null) ...[
+          const SectionHead('two Tuesdays'),
+          Meta('The one you refuse'),
+          Prose(run.tuesdays!.refuse),
+          const SizedBox(height: SpaceTokens.sm),
+          Meta('The one you want'),
+          Prose(run.tuesdays!.want),
+        ],
         for (final part in [Part.morning, Part.day, Part.evening]) ...[
           SectionHead(part.word, note: '${run.answeredIn(part)} of ${run.totalIn(part)} written'),
           if (part == Part.day)
@@ -36,6 +48,14 @@ class AnswersPage extends StatelessWidget {
                 const SizedBox(height: SpaceTokens.xs),
                 Prose(run.answer(q.id)),
                 if ((run.pushes[q.id] ?? '').isNotEmpty) Meta('Asked back: ${run.pushes[q.id]}'),
+                for (final (i, d) in (run.threads[q.id] ?? const <Dig>[]).indexed)
+                  Padding(
+                    padding: EdgeInsets.only(left: SpaceTokens.sm * (i + 1), top: SpaceTokens.s),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [Meta('Layer ${i + 1}: ${d.question}'), Body(d.answer)],
+                    ),
+                  ),
               ],
         ],
       ],

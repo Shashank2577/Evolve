@@ -80,14 +80,14 @@ class _JournalPageState extends State<JournalPage> {
             ],
             const SectionHead('days'),
             if (days.isEmpty)
-              const HandEmpty(title: 'nothing yet.', body: 'Answer the question for now on the today page, or tick a quest.', doodle: Doodle.pen)
+              const HandEmpty(
+                title: 'nothing yet.',
+                body: 'Answer the question for now on the today page, or tick a quest.',
+                doodle: Doodle.pen,
+              )
             else
               for (final d in days)
-                ItemRow(
-                  longDate(context, parseDay(d.day)),
-                  meta: _meta(d),
-                  onTap: () => pushPage(context, DayPage(d.day)),
-                ),
+                ItemRow(longDate(context, parseDay(d.day)), meta: _meta(d), onTap: () => pushPage(context, DayPage(d.day))),
           ],
         );
       },
@@ -96,10 +96,7 @@ class _JournalPageState extends State<JournalPage> {
 
   String _meta(DayLog d) {
     final n = d.notes.values.where((v) => v.trim().isNotEmpty).length;
-    final parts = [
-      if (n > 0) '$n ${n == 1 ? 'answer' : 'answers'}',
-      if (d.questCount > 0) '${d.done.length} of ${d.questCount} quests',
-    ];
+    final parts = [if (n > 0) '$n ${n == 1 ? 'answer' : 'answers'}', if (d.questCount > 0) '${d.done.length} of ${d.questCount} quests'];
     return parts.isEmpty ? 'Nothing written' : parts.join(' · ');
   }
 }

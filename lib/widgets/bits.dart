@@ -29,7 +29,10 @@ class ModelMissing extends StatelessWidget {
 /// Under an answer: "ask me back" sends what you wrote to the local model,
 /// which replies with one harder question. It never writes the answer.
 class PushBox extends StatefulWidget {
-  const PushBox({super.key, required this.question, required this.answer, this.initial, this.onPushed});
+  const PushBox({super.key, required this.question, required this.answer, this.initial, this.onPushed, this.onDig});
+
+  /// Opens the dig-deeper thread; null where there is none (the daytime questions).
+  final VoidCallback? onDig;
 
   final String question;
   final TextEditingController answer;
@@ -98,14 +101,144 @@ class _PushBoxState extends State<PushBox> {
             else if (_busy)
               const Meta('Reading what you wrote, on this device…')
             else
-              HandLink(
-                text == null ? 'ask me back' : 'ask another',
-                onPressed: enough ? _push : null,
+              Wrap(
+                spacing: SpaceTokens.m,
+                children: [
+                  HandLink(text == null ? 'ask me back' : 'ask another', onPressed: enough ? _push : null),
+                  if (widget.onDig != null) HandLink('dig deeper', onPressed: enough ? widget.onDig : null),
+                ],
               ),
-            if (mirror.available && !enough && !_busy) const Meta('Write a sentence or two first; the model only asks about what you wrote.'),
+            if (mirror.available && !enough && !_busy)
+              const Meta('Write a sentence or two first; the model only asks about what you wrote.'),
           ],
         );
       },
+    );
+  }
+}
+
+/// For the evening sentences: three drafts built from your morning answers,
+/// to tap into the box and then rewrite. You still choose the words.
+class DraftBox extends StatefulWidget {
+  const DraftBox({super.key, required this.question, required this.answer});
+  final Question question;
+  final TextEditingController answer;
+
+  @override
+  State<DraftBox> createState() => _DraftBoxState();
+}
+
+class _DraftBoxState extends State<DraftBox> {
+  List<String>? _drafts;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _load() async {
+    final data = EvolveData.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final d = await mirrorOf(data.services).drafts(widget.question.id, widget.question.text, data);
+      if (mounted) setState(() => _drafts = d);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'The model could not draft: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = BaseScope.of(context);
+    final mirror = mirrorOf(s);
+    if (!mirror.available) return const SizedBox.shrink();
+    final d = _drafts;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: SpaceTokens.s),
+        if (d == null)
+          _busy ? const Meta('Reading your morning answers, on this device…') : HandLink('drafts from my words', onPressed: _load)
+        else if (d.isEmpty)
+          const Meta('Nothing to draft from yet: answer the morning questions first.')
+        else ...[
+          const SectionHead('drafts from your words', note: 'Tap one to put it in the box, then make it yours.'),
+          for (final x in d) ItemRow(x, titleStyle: context.type.body, doodle: Doodle.pen, onTap: () => widget.answer.text = x),
+          const SizedBox(height: SpaceTokens.xs),
+          OnDeviceStamp(text: s.ai.isDemo ? 'Demo: your own shortest sentences, not a model' : 'Drafted on this device'),
+        ],
+        if (_error != null) Meta(_error!),
+      ],
+    );
+  }
+}
+
+/// Three quest ideas for the boss fight, each one tap to add.
+Future<void> suggestQuests(BuildContext context, EvolveData data) =>
+    showHandSheet<void>(context, builder: (context) => _QuestIdeas(data: data));
+
+class _QuestIdeas extends StatefulWidget {
+  const _QuestIdeas({required this.data});
+  final EvolveData data;
+
+  @override
+  State<_QuestIdeas> createState() => _QuestIdeasState();
+}
+
+class _QuestIdeasState extends State<_QuestIdeas> {
+  List<String>? _ideas;
+  final _added = <String>{};
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    mirrorOf(widget.data.services)
+        .questIdeas(widget.data.game)
+        .then(
+          (v) => mounted ? setState(() => _ideas = v) : null,
+          onError: (Object e) => mounted ? setState(() => _error = 'The model could not suggest: $e') : null,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ideas = _ideas;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('quest ideas', style: context.type.title),
+        const SizedBox(height: SpaceTokens.s),
+        Body(
+          widget.data.game.boss.isEmpty
+              ? 'Write the boss fight first: the ideas come from it.'
+              : 'For the boss fight: ${widget.data.game.boss}',
+        ),
+        const SizedBox(height: SpaceTokens.sm),
+        if (_error != null) Meta(_error!),
+        if (ideas == null && _error == null) const Meta('Thinking on this device…'),
+        if (ideas != null && ideas.isEmpty && widget.data.game.boss.isNotEmpty) const Meta('No new ideas this time.'),
+        for (final q in ideas ?? const <String>[])
+          ItemRow(
+            q,
+            leading: PickMark(picked: _added.contains(q)),
+            caption: _added.contains(q) ? 'added to your quests' : 'tap to add',
+            onTap: _added.contains(q)
+                ? null
+                : () async {
+                    await widget.data.addQuest(q);
+                    if (mounted) setState(() => _added.add(q));
+                  },
+          ),
+        if (ideas != null && ideas.isNotEmpty) ...[
+          const SizedBox(height: SpaceTokens.s),
+          OnDeviceStamp(text: widget.data.services.ai.isDemo ? 'Demo: written by Evolve, not a model' : 'Suggested on this device'),
+        ],
+        const SizedBox(height: SpaceTokens.m),
+        Center(child: HandLink('done', onPressed: () => Navigator.pop(context))),
+      ],
     );
   }
 }

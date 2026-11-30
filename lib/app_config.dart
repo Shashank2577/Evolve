@@ -28,7 +28,7 @@ final appConfig = BaseAppConfig(
   requiredModels: const [],
   optionalModels: AppModels.mirror,
   nativeAi: true,
-  ledgerEntries: const [AppLedger.pushes, AppLedger.mirrors],
+  ledgerEntries: const [AppLedger.pushes, AppLedger.mirrors, AppLedger.scenes, AppLedger.drafts, AppLedger.quests],
 );
 
 abstract final class AppModels {
@@ -45,4 +45,7 @@ abstract final class AppModels {
 abstract final class AppLedger {
   static const pushes = LedgerEntry('evolve.pushes', 'asked 1 follow-up question', 'asked %d follow-up questions');
   static const mirrors = LedgerEntry('evolve.mirrors', 'read 1 week back to you', 'read %d weeks back to you');
+  static const scenes = LedgerEntry('evolve.scenes', 'wrote your two Tuesdays once', 'wrote your two Tuesdays %d times');
+  static const drafts = LedgerEntry('evolve.drafts', 'drafted 1 sentence from your words', 'drafted %d sentences from your words');
+  static const quests = LedgerEntry('evolve.quests', 'suggested quests once', 'suggested quests %d times');
 }

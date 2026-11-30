@@ -10,6 +10,7 @@ import 'answers_page.dart';
 import 'build_game_page.dart';
 import 'interrupt_page.dart';
 import 'question_page.dart';
+import 'tuesdays_page.dart';
 
 /// The one-day reset: morning, through the day, evening, then the game.
 class ResetPage extends StatefulWidget {
@@ -53,7 +54,10 @@ class _ResetPageState extends State<ResetPage> {
           (null, _, _) => ('start the reset', () => _start(context, data)),
           (_, false, _) => ('start a new reset', () => _restart(context, data)),
           (_, true, final Question q) when step != 1 => ('carry on', () => pushPage(context, QuestionPage(q))),
-          (_, true, final Question q) => ('on to the evening', () => pushPage(context, QuestionPage(Protocol.of(Part.evening).firstWhere((e) => !r!.answered(e.id), orElse: () => q)))),
+          (_, true, final Question q) => (
+            'on to the evening',
+            () => pushPage(context, QuestionPage(Protocol.of(Part.evening).firstWhere((e) => !r!.answered(e.id), orElse: () => q))),
+          ),
           _ => ('build the game', () => pushPage(context, const BuildGamePage())),
         };
         return HandPage(
@@ -76,7 +80,17 @@ class _ResetPageState extends State<ResetPage> {
               ),
             ],
             for (final part in [Part.morning, Part.evening]) ...[
-              if (part == Part.evening) ..._day(context, data, r),
+              if (part == Part.evening) ...[
+                Door(
+                  'two Tuesdays',
+                  meta: r?.tuesdays != null
+                      ? 'Written. Read them again before the day starts.'
+                      : 'The day you refuse and the day you want, as scenes from your answers.',
+                  leading: const DoodleIcon(Doodle.sun, size: SizeTokens.icon),
+                  onTap: () => pushPage(context, const TuesdaysPage()),
+                ),
+                ..._day(context, data, r),
+              ],
               SectionHead(part.word, note: r == null ? null : '${r.answeredIn(part)} of ${r.totalIn(part)} written'),
               Meta(part.purpose),
               for (final q in Protocol.of(part))

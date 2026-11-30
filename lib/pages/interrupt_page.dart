@@ -47,7 +47,9 @@ class _InterruptPageState extends State<InterruptPage> {
       children: [
         PageIntro(
           title: i.timed ? i.time : 'on a walk',
-          purpose: _inReset ? 'Part of your reset. Answer it where you are, in a line or two.' : 'Goes in today\'s journal. Answer it where you are, in a line or two.',
+          purpose: _inReset
+              ? 'Part of your reset. Answer it where you are, in a line or two.'
+              : 'Goes in today\'s journal. Answer it where you are, in a line or two.',
           doodle: Doodle.curl,
         ),
         Text(text, style: context.type.reading),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:base_core/base_core.dart';
 import 'package:evolve/app_config.dart';
 import 'package:evolve/data/evolve_data.dart';
+import 'package:evolve/data/protocol.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -67,6 +68,16 @@ void main() {
     await settle(tester);
     expect(find.textContaining('not a model'), findsOneWidget);
 
+    // Dig deeper: one layer down, kept with the answer.
+    await tapText(tester, 'dig deeper');
+    expect(find.text('layer 1 of 5'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'That nothing would be different anyway.');
+    await tester.tap(find.widgetWithText(InkButton, 'go down'));
+    await settle(tester);
+    expect(find.text('layer 2 of 5'), findsOneWidget);
+    await tapText(tester, 'stop here, keep it');
+    expect(find.textContaining('Dug 1 of 5 layers'), findsOneWidget);
+
     // next → the second question, then back out.
     await tester.tap(find.widgetWithText(InkButton, 'next'));
     await settle(tester);
@@ -87,6 +98,28 @@ void main() {
     });
     await settle(tester);
 
+    // Two Tuesdays from the morning answers.
+    await tester.runAsync(() async {
+      await data.answer('anti.five', 'I wake up at 7:40 already tired. Meetings until six.');
+      await data.answer('vision.tuesday', 'I wake at six and write for two hours before anything else.');
+    });
+    await tapText(tester, 'two Tuesdays');
+    await tester.tap(find.widgetWithText(InkButton, 'write them'));
+    await settle(tester);
+    expect(find.text('the Tuesday you refuse'), findsOneWidget);
+    expect(find.textContaining('7:40'), findsOneWidget);
+    await tester.tap(find.byTooltip('back').first);
+    await settle(tester);
+
+    // An evening sentence, with drafts from the morning words.
+    await tapText(tester, 'what I refuse');
+    await tapText(tester, 'drafts from my words');
+    expect(find.text('drafts from your words'), findsOneWidget);
+    await tapText(tester, 'Meetings until six.');
+    expect(find.widgetWithText(TextField, 'Meetings until six.'), findsOneWidget);
+    await tester.tap(find.byTooltip('back').first);
+    await settle(tester);
+
     // Build the game from the evening answers.
     await tapText(tester, 'build the game');
     expect(find.text('start playing'), findsOneWidget);
@@ -97,7 +130,15 @@ void main() {
     // The game tab shows the board; place yourself on the stages.
     await tester.tap(find.text('game').last);
     await settle(tester);
-    expect(find.text('I refuse to drift through another year.'), findsOneWidget);
+    expect(data.game.antiVision, 'Meetings until six.', reason: 'the draft tapped in the evening became the stake');
+    expect(find.text('Meetings until six.'), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
+    await tester.runAsync(() => data.setPiece(Piece.boss, 'Ship the offer page'));
+    await settle(tester);
+    await tapText(tester, 'suggest quests');
+    await tapText(tester, '60 focused minutes on the boss fight');
+    expect(data.game.quests, contains('60 focused minutes on the boss fight'));
+    await tapText(tester, 'done');
     await tapText(tester, 'where am I?');
     await tapText(tester, '4. Self-aware');
     expect(data.game.stage, 4);

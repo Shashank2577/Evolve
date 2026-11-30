@@ -6,6 +6,8 @@ import '../data/protocol.dart';
 import '../widgets/bits.dart';
 import 'build_game_page.dart';
 import 'stages_page.dart';
+import 'tuesdays_page.dart';
+import '../widgets/rings.dart';
 
 /// The board: six pieces that guard your attention, and the level you play at.
 class GamePage extends StatelessWidget {
@@ -35,7 +37,16 @@ class GamePage extends StatelessWidget {
                 doodle: Doodle.star,
                 action: PillButton('write it now', onPressed: () => pushPage(context, const BuildGamePage())),
               )
-            else
+            else ...[
+              const SizedBox(height: SpaceTokens.s),
+              ForcefieldRings(g),
+              const SizedBox(height: SpaceTokens.s),
+              Meta(
+                '${g.filled} of ${Piece.values.length} pieces written. The stake stays outside the rings; the rings keep it out.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+            if (!g.isEmpty)
               for (final p in Piece.values) ...[
                 SectionHead(p.word, note: _note(data, p)),
                 if (g.text(p).trim().isEmpty)
@@ -45,9 +56,15 @@ class GamePage extends StatelessWidget {
                 else
                   Prose(g.text(p)),
                 const SizedBox(height: SpaceTokens.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: HandLink('change it', onPressed: () => editPiece(context, data, p)),
+                Wrap(
+                  spacing: SpaceTokens.m,
+                  children: [
+                    HandLink('change it', onPressed: () => editPiece(context, data, p)),
+                    if (p == Piece.quests && mirrorOf(data.services).available)
+                      HandLink('suggest quests', onPressed: g.boss.trim().isEmpty ? null : () => suggestQuests(context, data)),
+                    if (p == Piece.antiVision || p == Piece.vision)
+                      HandLink('see the Tuesday', onPressed: () => pushPage(context, const TuesdaysPage())),
+                  ],
                 ),
               ],
             const SectionHead('level'),
@@ -64,7 +81,11 @@ class GamePage extends StatelessWidget {
   }
 
   String _note(EvolveData data, Piece p) {
-    final day = p == Piece.boss ? data.bossDay : p == Piece.mission ? data.missionDay : null;
+    final day = p == Piece.boss
+        ? data.bossDay
+        : p == Piece.mission
+        ? data.missionDay
+        : null;
     return day == null ? p.name : '${p.name} · day $day';
   }
 }

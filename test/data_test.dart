@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:base_core/base_core.dart';
 import 'package:evolve/app_config.dart';
 import 'package:evolve/data/evolve_data.dart';
+import 'package:evolve/data/models.dart';
 import 'package:evolve/data/protocol.dart';
 import 'package:evolve/logic/mirror.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,54 @@ void main() {
     final week = await m.week(data);
     expect(week.text, contains('On the run this morning.'));
     expect(week.text.trim(), endsWith('?'));
+  });
+
+  test('the new mirror tools: dig, two Tuesdays, drafts, quest ideas', () async {
+    final s = await services();
+    final data = EvolveData.forServices(s);
+    await data.ready;
+    final m = Mirror(s);
+    await data.answer('anti.five', 'I wake up at 7:40 already tired. Meetings until six. Phone until one in the morning.');
+    await data.answer('vision.tuesday', 'I wake at six and write for two hours. Then I train, then I work with clients I chose.');
+
+    // Dig: five different layers, the last asks for the sentence underneath.
+    final layers = <Dig>[];
+    final asked = <String>{};
+    for (var i = 0; i < Mirror.digLayers; i++) {
+      final r = await m.dig('q', 'answer', layers);
+      expect(r.text, endsWith('?'));
+      asked.add(r.text);
+      layers.add(Dig(r.text, 'reply $i'));
+    }
+    expect(asked, hasLength(Mirror.digLayers));
+    expect(layers.last.question, contains('one sentence'));
+    await data.setThread('anti.five', layers);
+    expect(data.reset!.threads['anti.five'], hasLength(5));
+
+    final t = await m.tuesdays(data);
+    expect(t.refuse, contains('7:40'));
+    expect(t.want, contains('write for two hours'));
+    expect(t.byModel, isFalse);
+    await data.setTuesdays(t);
+
+    final drafts = await m.drafts('eve.refuse', 'q', data);
+    expect(drafts, isNotEmpty);
+    expect(drafts.every((d) => d.length <= 140), isTrue);
+    expect(await m.drafts('eve.enemy', 'q', data), isEmpty, reason: 'nothing written to draft from');
+
+    expect(await m.questIdeas(data.game), isEmpty, reason: 'no boss fight yet');
+    await data.setPiece(Piece.boss, 'Ship the offer page');
+    final ideas = await m.questIdeas(data.game);
+    expect(ideas, hasLength(3));
+    await data.addQuest(ideas.first);
+    await data.addQuest(ideas.first);
+    expect(data.game.quests, [ideas.first], reason: 'no duplicates');
+
+    // All of it survives a restart.
+    final again = EvolveData.forServices(await services(s.store));
+    await again.ready;
+    expect(again.reset!.threads['anti.five']!.last.answer, 'reply 4');
+    expect(again.reset!.tuesdays!.want, t.want);
   });
 
   test('wipe forgets what is in memory', () async {

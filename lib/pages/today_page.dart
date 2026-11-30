@@ -50,12 +50,7 @@ class TodayPage extends StatelessWidget {
               ],
             ),
             Text(longDate(context, now), style: context.type.caption),
-            if (!data.loaded)
-              const SizedBox.shrink()
-            else if (!playing)
-              ..._beforeGame(context, data)
-            else
-              ..._playing(context, data),
+            if (!data.loaded) const SizedBox.shrink() else if (!playing) ..._beforeGame(context, data) else ..._playing(context, data),
             ..._question(context, data, now),
           ],
         );
@@ -99,7 +94,11 @@ class TodayPage extends StatelessWidget {
       Meta('${data.xp} XP${boss == null ? '' : ' · boss fight, day $boss'}'),
       SectionHead('quests', note: g.quests.isEmpty ? null : '${t.done.where(g.quests.contains).length} of ${g.quests.length} done today'),
       if (g.quests.isEmpty)
-        Door('add the quests', meta: 'The 2 or 3 things the person you are becoming would simply do.', onTap: () => editPiece(context, data, Piece.quests))
+        Door(
+          'add the quests',
+          meta: 'The 2 or 3 things the person you are becoming would simply do.',
+          onTap: () => editPiece(context, data, Piece.quests),
+        )
       else
         for (final q in g.quests)
           ItemRow(
@@ -123,7 +122,12 @@ class TodayPage extends StatelessWidget {
     final i = due ?? Protocol.interrupt('w.smallest');
     final written = (data.today.notes[i.id] ?? '').trim();
     return [
-      SectionHead('the question for now', note: due == null ? 'for the morning; the first timed one comes at ${next!.time}' : 'from ${due.time}${next == null ? '' : ', next at ${next.time}'}'),
+      SectionHead(
+        'the question for now',
+        note: due == null
+            ? 'for the morning; the first timed one comes at ${next!.time}'
+            : 'from ${due.time}${next == null ? '' : ', next at ${next.time}'}',
+      ),
       Text(data.interruptText(i), style: context.type.reading),
       if (written.isNotEmpty) ...[const SizedBox(height: SpaceTokens.s), Meta('You wrote: $written', maxLines: 2)],
       Door(written.isEmpty ? 'answer it' : 'change it', onTap: () => pushPage(context, InterruptPage(i))),

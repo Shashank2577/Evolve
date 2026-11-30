@@ -33,7 +33,9 @@ class _BuildGamePageState extends State<BuildGamePage> {
       board.set(p, _c[p]!.text, now: _data.clock());
       // A piece that did not change keeps the day it was set.
       if (p == Piece.boss && _c[p]!.text.trim() == _data.game.boss) board.bossStarted = _data.game.bossStarted ?? board.bossStarted;
-      if (p == Piece.mission && _c[p]!.text.trim() == _data.game.mission) board.missionStarted = _data.game.missionStarted ?? board.missionStarted;
+      if (p == Piece.mission && _c[p]!.text.trim() == _data.game.mission) {
+        board.missionStarted = _data.game.missionStarted ?? board.missionStarted;
+      }
     }
     await _data.finishReset(board);
     if (mounted) Navigator.pop(context);
@@ -47,7 +49,8 @@ class _BuildGamePageState extends State<BuildGamePage> {
       children: [
         const PageIntro(
           title: 'the game',
-          purpose: 'Your answers make a small world: what you win, what is at stake, and the quests in between. Change any of it as you learn.',
+          purpose:
+              'Your answers make a small world: what you win, what is at stake, and the quests in between. Change any of it as you learn.',
           doodle: Doodle.star,
         ),
         for (final p in Piece.values) ...[

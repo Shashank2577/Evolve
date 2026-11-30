@@ -24,10 +24,7 @@ class DayPage extends StatelessWidget {
       children: [
         PageIntro(title: 'one day', purpose: longDate(context, parseDay(day)), doodle: Doodle.pen),
         if (notes.isEmpty) const Meta('No questions answered this day.'),
-        for (final (i, text) in notes) ...[
-          SectionHead(i.time, note: data.interruptText(i)),
-          Prose(text),
-        ],
+        for (final (i, text) in notes) ...[SectionHead(i.time, note: data.interruptText(i)), Prose(text)],
         if (d.questCount > 0) ...[
           SectionHead('quests', note: '${d.done.length} of ${d.questCount} done'),
           if (d.done.isEmpty) const Meta('None done.') else Prose([for (final q in d.done) '- $q'].join('\n')),
